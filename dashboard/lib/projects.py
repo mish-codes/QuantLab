@@ -133,6 +133,13 @@ PROJECTS_BY_CATEGORY: dict = {
             page_link="pages/37_Algo_Trading.py",
         ),
         Project(
+            key="order_blocks",
+            label="Order-Block Detection",
+            description="Swing structure, order blocks and a liquidity score on delayed intraday bars — US, UK and India",
+            tech=["Python", "pandas", "yfinance", "Plotly"],
+            page_link="pages/44_Order_Blocks.py",
+        ),
+        Project(
             key="var_cvar",
             label="VaR & CVaR",
             description="Historical and parametric Value at Risk, Conditional VaR",
