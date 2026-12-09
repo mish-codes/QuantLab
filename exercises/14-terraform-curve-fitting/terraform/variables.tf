@@ -16,8 +16,8 @@ variable "project_name" {
   default     = "quant-lab"
 }
 
-variable "lambda_role_arn" {
-  description = "ARN of the existing Lambda execution role (created manually)"
+variable "lambda_role_name" {
+  description = "Name of the existing Lambda execution role (created manually)"
   type        = string
-  default     = "arn:aws:iam::<ACCOUNT_ID>:role/quant-lab-lambda-role"
+  default     = "quant-lab-lambda-role"
 }

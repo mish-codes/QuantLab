@@ -232,7 +232,7 @@ PROJECTS_BY_CATEGORY: dict = {
         ),
     ],
 
-    "Half-baked": [
+    "Experiments": [
         Project(
             key="stock_prediction",
             label="Stock Prediction",

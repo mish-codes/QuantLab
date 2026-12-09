@@ -16,7 +16,7 @@ set -euo pipefail
 
 AWS_PROFILE="${AWS_PROFILE:-quant-lab}"
 REGION="${AWS_REGION:-us-east-1}"
-ACCOUNT_ID="<ACCOUNT_ID>"
+ACCOUNT_ID="${AWS_ACCOUNT_ID:-$(aws sts get-caller-identity --profile "$AWS_PROFILE" --query Account --output text)}"
 FUNCTION_NAME="quant-lab-bootstrap"
 ROLE_ARN="arn:aws:iam::${ACCOUNT_ID}:role/quant-lab-lambda-role"
 API_NAME="QuantLab Curves API"
