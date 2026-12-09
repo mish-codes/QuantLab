@@ -18,8 +18,6 @@ class TestMarketInsights:
             msgs = [str(e) for e in at.exception]
             if any("vaderSentiment" in m or "textblob" in m or "ModuleNotFoundError" in m for m in msgs):
                 pytest.skip("vaderSentiment/textblob not installed")
-            if any("Trade_Date" in m or "KeyError" in m for m in msgs):
-                pytest.skip("Mock DataFrame index name mismatch")
 
     def test_loads_without_error(self):
         at = self._run()

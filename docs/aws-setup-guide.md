@@ -1,6 +1,6 @@
-# AWS Setup Guide — QuantLab Phase 2
+# AWS Setup Guide
 
-One-time setup steps for the AWS exercises (09-20) and capstones (Bond Pricing Engine, Credit Risk Platform). Do this once; reuse throughout Phase 2.
+One-time setup steps for the AWS exercises (09-20). Do this once and reuse it across the exercises.
 
 ---
 
@@ -24,6 +24,8 @@ One-time setup steps for the AWS exercises (09-20) and capstones (Bond Pricing E
 ---
 
 ## Step 2: Create IAM User (Never Use Root)
+
+> This is a personal sandbox account, so the broad managed policies below keep setup simple. Production setups should use least-privilege roles instead.
 
 **Console → IAM → Users → Create user**
 
@@ -129,10 +131,8 @@ The alarm tells you charges are climbing — not why. Find the culprit:
 **Step 3 — Nuclear option (tear down all QuantLab infra):**
 
 ```bash
-cd C:\codebase\quant_lab\exercises\<exercise>\terraform
-terraform destroy --auto-approve
-
-cd C:\codebase\quant_lab\projects\bond-pricing-engine\terraform
+# from the repo root, for each exercise that has a terraform/ folder
+cd exercises/<exercise>/terraform
 terraform destroy --auto-approve
 ```
 
@@ -154,8 +154,8 @@ To avoid burning free-tier hours, stop the RDS instance when not actively using 
 
 ```bash
 python scripts/rds.py status         # show current state
-python scripts/rds.py stop --wait    # stop and block until stopped
-python scripts/rds.py start --wait   # start and block until available
+python scripts/rds.py --wait stop    # stop and block until stopped
+python scripts/rds.py --wait start   # start and block until available
 ```
 
 Env vars override defaults: `RDS_INSTANCE_ID` (default `quant-lab-db`), `AWS_PROFILE` (default `quant-lab`), `AWS_REGION` (default `us-east-1`).

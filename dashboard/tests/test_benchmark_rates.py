@@ -21,6 +21,13 @@ class TestBenchmarkRates:
         markdown_blobs = " ".join(m.value for m in at.markdown)
         assert "Benchmark Rates" in markdown_blobs
 
+    def test_subtitle_spells_euro_str(self):
+        at = self._run()
+        subtitle = next(
+            m.value for m in at.markdown if m.value.startswith('<p class="ql-page-subtitle"')
+        )
+        assert "€STR" in subtitle
+
     def test_has_top_level_tabs(self):
         at = self._run()
         assert len(at.tabs) >= 2

@@ -1,8 +1,9 @@
-"""Project registry — single source of truth for the landing page.
+"""Project registry — single source of truth for the QuantLabs hub and sidebar.
 
-Edit this file to add or remove projects from the QuantLab landing.
-The landing page (app.py) reads PROJECTS_BY_CATEGORY and FEATURED_KEYS
-to render the featured grid and the categorised grids.
+Edit this file to add or remove projects from the QuantLabs hub.
+The hub page (pages/0_QuantLabs.py) renders PROJECTS_BY_CATEGORY as
+categorised card grids, and lib/nav.py builds the sidebar from the same
+dict. FEATURED_KEYS is a curated shortlist of flagship projects.
 
 Note: 99_Churros.py (admin page) is intentionally excluded from this
 registry so it does not appear on the public landing page.
@@ -32,7 +33,7 @@ PROJECTS_BY_CATEGORY: dict = {
                 "Replay geopolitical shocks across a 3D globe — "
                 "bond-yield contagion from Middle East to world markets"
             ),
-            tech=["Python", "Streamlit", "pydeck", "pandas", "yfinance"],
+            tech=["Python", "Streamlit", "Plotly", "pandas", "yfinance"],
             page_link="pages/70_Global_Contagion.py",
         ),
     ],
@@ -170,7 +171,7 @@ PROJECTS_BY_CATEGORY: dict = {
         Project(
             key="stock_risk_scanner",
             label="Stock Risk Scanner",
-            description="Full-stack portfolio risk analysis with FastAPI, Postgres, Docker, Claude",
+            description="Full-stack portfolio risk analysis with FastAPI, Postgres and Docker, plus an optional AI narrative",
             tech=["Python", "FastAPI", "PostgreSQL", "Docker", "Claude API"],
             page_link="pages/1_Stock_Risk_Scanner.py",
             is_capstone=True,
@@ -181,7 +182,7 @@ PROJECTS_BY_CATEGORY: dict = {
         Project(
             key="benchmark_rates",
             label="Benchmark Rates",
-            description="SOFR, SONIA, and ESTR — fixed vs floating rate swap value",
+            description="SOFR, SONIA, and €STR — fixed vs floating rate swap value",
             tech=["Python", "pandas", "Plotly"],
             page_link="pages/40_Benchmark_Rates.py",
         ),
@@ -272,11 +273,8 @@ PROJECTS_BY_CATEGORY: dict = {
 }
 
 
-# FEATURED_KEYS drives two things:
-#   1. The "Featured" grid on the /QuantLabs Welcome tab (top 3 shown)
-#   2. The order of cards on the /QuantLabs All projects tab — featured
-#      first in this order, everything else alphabetical after
-# To reshuffle the ordering, just rearrange this list.
+# FEATURED_KEYS: curated shortlist of flagship projects, in display order,
+# returned by featured(). The hub page does not currently render it.
 FEATURED_KEYS = [
     "stock_risk_scanner",     # capstone: full-stack, FastAPI, Postgres, Claude API
     "var_cvar",               # core risk metric

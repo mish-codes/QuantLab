@@ -96,6 +96,8 @@ tab_app, tab_tests = setup_page(
 with tab_app:
     with st.expander("Methodology"):
         st.markdown("""
+        Order blocks and swing structure come from the "Smart Money Concepts" (ICT) trading literature; this page implements its own scoring.
+
         - **Swing detection:** a swing high (low) is a bar whose high (low) is the extreme of the 3 bars either side. It is only confirmed 3 bars later, so there is no look-ahead.
         - **Break of structure:** a close above the latest unbroken swing high is a bullish break; a close below the latest swing low is a bearish break. The most recent break sets the stock's structure.
         - **Order block (OB):** the last opposite candle before the move that broke structure — for a bullish break, the last bearish candle at or before the move's lowest low (mirrored for bearish).

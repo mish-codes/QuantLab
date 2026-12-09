@@ -52,7 +52,6 @@ def generate_correlated_spread_shocks(
 
 
 def spread_duration(
-    price: float,
     coupon: float,
     maturity_years: int,
     spread_bps: float,
@@ -61,8 +60,9 @@ def spread_duration(
 ) -> float:
     """Spread duration (CS01) via central finite difference.
 
-    Returns the absolute dollar price change per 1 bp spread move,
-    per unit of face.
+    The bond (annual coupons) is priced off a flat discount rate of
+    coupon + spread. Returns the absolute price change for a 1 bp spread
+    move, in currency per ``face`` of notional.
     """
 
     def _price_at_spread(s_bps: float) -> float:
@@ -92,7 +92,7 @@ def portfolio_credit_var(
 
     Args:
         positions: List of dicts, each with keys:
-            price, coupon, maturity_years, spread_bps, face, quantity.
+            coupon, maturity_years, spread_bps, face, quantity.
         correlation_matrix: n x n spread correlation matrix.
         spread_volatilities: n-array of spread vols in bps.
         confidence: VaR confidence level (e.g. 0.95 for 95%).
@@ -102,8 +102,6 @@ def portfolio_credit_var(
     Returns:
         VaR as a negative dollar amount (loss at the given percentile).
     """
-    n = len(positions)
-
     # Correlated standard-normal shocks, scaled by vol to get spread changes
     shocks = generate_correlated_spread_shocks(
         correlation_matrix, num_simulations, seed
@@ -113,19 +111,19 @@ def portfolio_credit_var(
     # CS01 per position
     durations = [
         spread_duration(
-            pos["price"], pos["coupon"], pos["maturity_years"],
-            pos["spread_bps"], pos["face"],
+            coupon=pos["coupon"],
+            maturity_years=pos["maturity_years"],
+            spread_bps=pos["spread_bps"],
+            face=pos["face"],
         )
         for pos in positions
     ]
 
-    # P&L: -SD * delta_spread * quantity * face/100
+    # P&L: -CS01 * delta_spread * quantity. CS01 is already per bond of
+    # `face` notional, so face must not be applied a second time.
     pnl = np.zeros(num_simulations)
     for i, pos in enumerate(positions):
-        position_pnl = (
-            -durations[i] * spread_changes[:, i]
-            * pos["quantity"] * pos["face"] / 100.0
-        )
+        position_pnl = -durations[i] * spread_changes[:, i] * pos["quantity"]
         pnl += position_pnl
 
     var_percentile = (1.0 - confidence) * 100

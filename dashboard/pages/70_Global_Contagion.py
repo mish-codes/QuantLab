@@ -1,6 +1,7 @@
 """Global Contagion Command Center — replays geopolitical shocks on a 3D globe.
 
-Phase 1: data + globe + timeline. Gesture control ships in Phase 2.
+Committed market-data snapshot + Plotly orthographic globe + timeline with
+monthly Play.
 """
 from __future__ import annotations
 
@@ -11,12 +12,10 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import streamlit as st
-import streamlit.components.v1 as components
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
 from contagion import constants, loader  # noqa: E402
-from globe import style as _globe_style   # noqa: E402
 from nav import render_sidebar  # noqa: E402
 from page_header import render_page_header  # noqa: E402
 
@@ -37,7 +36,7 @@ st.markdown(
     """
     <style>
     /* Page stays on the default light Streamlit theme — only the globe
-       iframe is dark (via its own clearColor). Keeping the page light
+       itself is dark (navy land + ocean). Keeping the page light
        means the correlation table / ticker chips / expanders all use
        default text + chrome and feel like the rest of the dashboard;
        only the 3D visualisation is "in space". */
@@ -182,22 +181,6 @@ st.markdown(
         opacity: 1;
     }
 
-    /* Globe iframe — dark navy frame makes the deck.gl atmosphere teal
-       read as sky/atmosphere rather than a background glitch. Rounded
-       corners + shadow give the globe panel visual separation from the
-       white page content so it reads as a designed visualisation window. */
-    [data-testid="stCustomComponentV1"] {
-        background: #000c1e;
-        border-radius: 20px;
-        padding: 6px;
-        box-shadow: 0 4px 32px rgba(0, 0, 0, 0.35), 0 0 0 1px #1a3a5c;
-        overflow: hidden;
-    }
-    [data-testid="stCustomComponentV1"] iframe {
-        border-radius: 14px;
-        display: block;
-    }
-
     </style>
     """,
     unsafe_allow_html=True,
@@ -224,9 +207,10 @@ with st.expander("ℹ️ About this project — what it shows & which tickers", 
         arcs on a 3D globe so you can *see* which markets caught contagion and
         which held up.
 
-        Drag the slider (or press **▶ Play**) to watch the correlation field
-        evolve day by day. Red arcs mean a market started moving *with* the
-        Middle East (contagion); green arcs mean it moved *against* (classic
+        Drag the slider to move through the period one trading day at a
+        time, or press **▶ Play** to step through it month by month. Red
+        arcs mean a market started moving *with* the Middle East
+        (contagion); green arcs mean it moved *against* (classic
         flight-to-safety behaviour); gray means no relationship.
 
         ### Tickers considered
@@ -243,13 +227,6 @@ with st.expander("ℹ️ About this project — what it shows & which tickers", 
         into a committed parquet (`dashboard/data/contagion/events.parquet`)
         so the page has zero network dependencies at run time. Regenerate with
         `python scripts/fetch_contagion_data.py`.
-
-        ### What's next
-
-        **Phase 2** (designed, not yet shipped): hand-gesture control via
-        `mediapipe` + `streamlit-webrtc` — pinch-zoom the globe, wave-rotate,
-        two-finger-scrub the timeline. See
-        `docs/superpowers/specs/2026-04-17-global-contagion-phase2-design.md`.
         """
     )
 
@@ -375,33 +352,16 @@ if _period_events and dates:
 selected_date = dates[st.session_state.contagion_date_idx]
 st.caption(f"Showing snapshot at **{selected_date}**")
 
-# Month-year badge moved from under the slider into the correlation
-# column below — it sits next to the table so the numbers have a
-# visible date anchor. See `with col_right:` block.
+# Month-year label shown above the correlation table (see `col_right`).
 _month_year = selected_date.strftime("%B %Y") if hasattr(selected_date, "strftime") else str(selected_date)
 
-# Auto-advance while playing — overrides auto-rotate.
-# Cadence tuned for smooth perceived motion without outrunning
-# Streamlit's rerun pipeline: advance 2 days per frame + 0.2s sleep.
-# Earlier 1-day / 0.35s meant a slow page rebuild (pydeck + 4 altair
-# charts) sometimes outlasted the sleep, producing jagged, half-
-# repainted frames; 2-day steps mean fewer total reruns across the
-# timeline, giving Streamlit time to fully repaint each frame.
-# Playback state advance moved to the *bottom* of the script — see the
-# "Playback tick" block at the end of the file. If st.rerun() fires
-# here, the script halts immediately and nothing below this line
-# renders, so during Play the globe / correlation table / sparklines
-# never got a chance to redraw — which is why tickers appeared to
-# update only 2-3 times across a full Play.
+# Playback advances in the "Playback tick" block at the very end of the
+# script: st.rerun() halts the script immediately, so it must run after
+# the globe, table and sparklines have rendered.
 
 # ──────────────────────────────────────────────────────────────
-# Globe — Plotly orthographic globe + correlation arcs
-# Switched from pydeck GlobeView: deck.gl v8's atmosphere shader is
-# baked into the WebGL render pass and cannot be disabled via any
-# Python API, JS prototype patch, or effectManager purge — producing
-# an unavoidable teal haze regardless of clearColor settings.
-# Plotly orthographic projection gives the same 3D-globe aesthetic
-# with zero atmosphere and native Streamlit rendering (no iframe).
+# Globe — Plotly orthographic projection + correlation arcs, rendered
+# natively with st.plotly_chart (no iframe).
 # ──────────────────────────────────────────────────────────────
 import plotly.graph_objects as go  # noqa: E402
 
@@ -575,14 +535,9 @@ _globe_fig.update_layout(
 
 
 # ──────────────────────────────────────────────────────────────
-# Main three-column layout: globe (60%) + correlation table (20%)
-# + stacked sparklines (20%). Sparklines live alongside the globe
-# so the "mood gauges" frame the viz instead of being buried below.
+# Main layout: globe on the left; the right column stacks the
+# correlation table above the ticker sparklines.
 # ──────────────────────────────────────────────────────────────
-# Two-column layout: globe on the left (bigger), right column stacks
-# correlation table on top of ticker sparklines. Earlier three-column
-# split (globe / table / sparks) ate into the globe's width for
-# panels that don't need it.
 col_globe, col_right = st.columns([5, 2])
 
 with col_globe:
@@ -657,13 +612,10 @@ def _ticker_sparkline_svg(
     """Inline SVG sparkline — faded full-period line + solid trail to
     the selected date + a heartbeat-pulsing cursor dot.
 
-    Rendered as raw SVG inside st.markdown (not altair) because
-    Streamlit throttles updates to vega-embed components during rapid
-    st.rerun() loops, which meant the altair version visibly updated
-    only 2-3 times over a full Play. Plain markdown HTML is part of
-    the base render path and refreshes every frame. The <animate> tag
-    drives the heartbeat directly inside the SVG — no CSS keyframe
-    targeting vega-generated DOM needed.
+    Rendered as raw SVG inside st.markdown rather than a vega-embed
+    chart, because Streamlit throttles vega-embed updates during rapid
+    st.rerun() loops; plain markdown HTML refreshes every Play frame.
+    The <animate> tag drives the heartbeat inside the SVG.
     """
     if len(full_series) < 2 or len(trail_series) < 1:
         return ""
@@ -739,7 +691,7 @@ with col_right:
 
         Palette is the tint-700 cousin of the globe arc ramp
         (#b91c1c / #15803d / #b45309) rather than the saturated arc
-        hexes. Arcs live on the dark globe iframe where the saturated
+        hexes. Arcs live on the dark globe where the saturated
         hexes read as soft glow, but the ticker text + sparkline trail
         sit on the white page where the same hexes read as neon and
         hurt the eye. Same colour family, tone adjusted per context.
@@ -808,15 +760,8 @@ with col_right:
             unsafe_allow_html=True,
         )
 
-        # Inline SVG sparkline — faded full-period line + solid trail
-        # + pulsing cursor dot. We ditched altair here because during
-        # rapid st.rerun() loops Streamlit throttles updates to
-        # vega-embed components, so the altair sparklines only visibly
-        # updated 2-3 times across a full Play. Plain markdown HTML is
-        # part of the base render path and refreshes every frame with
-        # no component reconciliation step. The <animate> tag inside
-        # the SVG drives the heartbeat directly — no CSS keyframe
-        # targeting vega-generated nodes.
+        # Inline SVG sparkline (see _ticker_sparkline_svg for why it
+        # isn't a vega-embed chart).
         st.markdown(
             _ticker_sparkline_svg(series_full, series, _colour),
             unsafe_allow_html=True,
@@ -978,43 +923,30 @@ with st.expander(
         regardless of direction — the move is small enough to be noise, not
         signal, so the polarity interpretation doesn't apply yet.
 
-        #### A note on the globe animation
+        #### Playback
 
-        The globe refreshes on every Play step because Streamlit recreates the
-        entire WebGL iframe each rerun — a platform-level constraint of
-        `components.html()`. You may see a brief flicker between frames; this
-        is expected and not a data issue. The arc colours and correlation table
-        are always in sync with the selected date.
+        **▶ Play** advances one calendar month per step (to the first trading
+        day of the next month) and stops at the end of the period. The globe
+        is redrawn on each step, and the arc colours, correlation table and
+        sparklines always show the selected date.
         """
     )
     st.markdown("#### How did they respond in this window?")
     st.markdown(_safe_haven_summary(events))
 
 
-# (Sparklines now live inside the 3-column main layout above — no
-# separate bottom row.)
-
-
 # ──────────────────────────────────────────────────────────────
 # Playback tick — MUST be the last thing in the script.
 #
 # Placing `st.rerun()` here (after everything has rendered) lets each
-# frame fully paint: slider, globe iframe, correlation table,
-# sparklines, methodology expander. Earlier this block lived near the
-# top of the file, which meant during Play the rerun fired before the
-# rest of the page rendered — so the globe / table / tickers never
-# redrew mid-playback and only "caught up" when Play stopped.
+# frame fully paint: slider, globe, correlation table, sparklines and
+# methodology expander.
 # ──────────────────────────────────────────────────────────────
 if st.session_state.contagion_playing:
     import time as _time
     # Calendar-monthly stepping: advance to the first data point on or
-    # after the 1st of the next month. Coarser than the previous 2-day
-    # stepping, but the whole point is to shrink the number of iframe
-    # reloads during Play — jumping month-to-month means the 0.6 s
-    # fade-in has time to fully cover each reload, so the globe reads
-    # as smooth progressive snapshots instead of a strobe. The large
-    # month-year badge in the correlation column is now also the
-    # natural unit of playback, so the visual cadence matches.
+    # after the 1st of the next month, matching the month-year label
+    # above the correlation table.
     _time.sleep(1.0)
     _cur_ts = pd.Timestamp(dates[st.session_state.contagion_date_idx])
     _next_month_start = (_cur_ts + pd.offsets.MonthBegin(1)).date()

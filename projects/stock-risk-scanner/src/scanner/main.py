@@ -1,11 +1,12 @@
 import asyncio
 import os
 from contextlib import asynccontextmanager
-from datetime import datetime, UTC
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 from src.scanner.db import (
@@ -15,7 +16,7 @@ from src.scanner.db import (
     get_recent_scans,
     get_scan,
 )
-from src.scanner.models import ScanRequest, ScanResult
+from src.scanner.models import ScanRequest
 from src.scanner.scanner import scan
 
 structlog.configure(
@@ -29,16 +30,23 @@ log = structlog.get_logger()
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite+aiosqlite:///scanner.db")
 
 
+def db_log_fields(url: str) -> dict:
+    """Dialect and host of a database URL, safe to log (no credentials)."""
+    parsed = make_url(url)
+    return {"db_dialect": parsed.drivername, "db_host": parsed.host}
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     engine = create_async_engine(DATABASE_URL)
     app.state.session_factory = async_sessionmaker(engine, expire_on_commit=False)
 
-    # Auto-run migrations on startup (needed for Render free tier — no shell access)
+    # Create any missing tables on startup. Render's free tier gives no shell
+    # to run `alembic upgrade`, so this uses create_all rather than migrations.
     from src.scanner.db_models import Base
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    log.info("app_started", database=DATABASE_URL)
+    log.info("app_started", **db_log_fields(DATABASE_URL))
 
     yield
     await engine.dispose()
@@ -68,7 +76,8 @@ async def _run_scan(scan_id: int, request: ScanRequest, session_factory):
     async with session_factory() as session:
         try:
             log.info("scan_started", scan_id=scan_id, tickers=request.tickers)
-            result = scan(request)
+            # scan() is blocking (yfinance + Anthropic): keep it off the event loop.
+            result = await asyncio.to_thread(scan, request)
             await complete_scan(session, scan_id, result)
             log.info("scan_completed", scan_id=scan_id, var=result.metrics.var_pct)
         except Exception as e:
@@ -90,7 +99,6 @@ def create_app() -> FastAPI:
         allow_origins=[
             "https://mish-codes.github.io",
             "https://quantlabs.streamlit.app",
-            "https://finbytes.streamlit.app",
             "http://localhost:8501",
         ],
         allow_methods=["*"],
@@ -104,23 +112,25 @@ def create_app() -> FastAPI:
     @application.get("/api/health/db")
     async def health_db(session: AsyncSession = Depends(get_session)):
         try:
-            from sqlalchemy import text
             result = await session.execute(text("SELECT 1"))
             result.scalar()
             return {"status": "ok", "database": "connected"}
-        except Exception as e:
-            return {"status": "error", "database": str(e)}
+        except Exception:
+            log.exception("db_health_check_failed")
+            return {"status": "error", "database": "unavailable"}
 
     @application.post("/api/scan", status_code=202)
     async def create_scan(
         request: ScanRequest,
+        http_request: Request,
+        background_tasks: BackgroundTasks,
         session: AsyncSession = Depends(get_session),
-        http_request: Request = None,
     ):
         record = await create_pending_scan(session, request)
         log.info("scan_requested", scan_id=record.id, tickers=request.tickers)
-        asyncio.ensure_future(
-            _run_scan(record.id, request, http_request.app.state.session_factory)
+        # Runs after the 202 response has been sent.
+        background_tasks.add_task(
+            _run_scan, record.id, request, http_request.app.state.session_factory
         )
         return {"id": record.id, "status": "pending"}
 

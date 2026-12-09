@@ -21,9 +21,9 @@ dashboard/data/_cache/
 *.swp
 *.swo
 
-# Personal docs
+# Local working documents (not part of the repo)
 docs/*.docx
-docs/personal_*.xlsx
+docs/*.xlsx
 
 # Office temp files
 ~$*.xlsx
@@ -32,5 +32,6 @@ docs/personal_*.xlsx
 # Scratch / manual test scripts
 try_it.py
 
-# Superpowers plans/specs — keep locally, not in repo
+# Local planning notes and tool state (not part of the repo)
 docs/superpowers/
+.superpowers/

@@ -55,7 +55,7 @@ TICKER_ROLES: dict[str, str] = {
 
 # ──────────────────────────────────────────────────────────────
 # Globe geography: origin + 5 arc destinations.
-# (longitude, latitude) pairs for pydeck.
+# (longitude, latitude) pairs for the Plotly globe.
 # ──────────────────────────────────────────────────────────────
 EPICENTER_LONLAT: tuple[float, float] = (56.0, 26.0)   # Strait of Hormuz
 

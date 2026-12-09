@@ -1,6 +1,6 @@
 # Streamlit Admin Page — Setup
 
-The `dashboard/pages/99_Churros.py` page (obfuscated URL — formerly `99_Admin.py`) starts/stops the RDS instance to save
+The `dashboard/pages/99_Churros.py` admin page starts/stops the RDS instance to save
 free-tier hours. It needs a **scoped IAM user** (not `quant-lab-dev`) and
 **Streamlit Cloud secrets**.
 
@@ -62,7 +62,7 @@ Save — Streamlit restarts the app.
 
 ## 3. Access the page
 
-Visit https://quantlabs.streamlit.app/Admin — enter the admin password, then
+Visit https://quantlabs.streamlit.app/Churros — enter the admin password, then
 status / stop / start.
 
 ## 4. Expand policy for AWS status panel (optional)

@@ -6,11 +6,11 @@ Things that need periodic attention to keep the live demo running.
 
 ## Render PostgreSQL — Recreate Every 30 Days
 
-> **Note:** Render's free Postgres expires **30 days** after creation (not 90 as the old plan assumed).
+> **Note:** Render's free Postgres expires **30 days** after creation, and Render deletes it after a 14-day grace period.
 
-**Current DB:** none. `finbytes-scanner-db` was created 2026-04-03, expired 2026-05-03, and Render deleted it after the 14-day grace period (~2026-05-17). The scanner backend has had no database since. Region was `frankfurt` — the new DB **must** be created in the same region as the `finbytes-scanner` web service, or the internal connection string won't resolve.
+**Region:** the database **must** be created in the same region as the `finbytes-scanner` web service (`frankfurt`), or the internal connection string won't resolve.
 
-**How to check:** Visit [quantlabs.streamlit.app/Churros](https://quantlabs.streamlit.app/Churros) → unlock → **Render DB** tab shows days-until-expiry with a colour badge.
+**How to check (live state):** Visit [quantlabs.streamlit.app/Churros](https://quantlabs.streamlit.app/Churros) → unlock → the **Status** and **Render DB** tabs show whether a database exists and its days-until-expiry with a colour badge. Use that panel rather than this doc for current status.
 
 **How to fix (automated):**
 1. Unlock the Churros admin page
@@ -54,7 +54,7 @@ Free tier: 2000 minutes/month. Each run takes ~1 minute. At current usage, nowhe
 
 ## Anthropic API Key (Optional)
 
-Currently set to `skip` (fallback mode). To enable AI narratives:
+Without a valid key the scanner falls back to a plain-text narrative. Check the Render service's **Environment** tab for the current setting. To enable AI narratives:
 1. Sign up at [console.anthropic.com](https://console.anthropic.com)
 2. Get API key ($5 free credits = ~1,600 scans)
 3. Render dashboard → `finbytes-scanner` → Environment → set `ANTHROPIC_API_KEY`

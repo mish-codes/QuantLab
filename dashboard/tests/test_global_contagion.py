@@ -50,3 +50,12 @@ class TestGlobalContagionPage:
             assert label in markdown_text, (
                 f"Expected side-panel label '{label}' in markdown output"
             )
+
+    def test_explainer_text_matches_current_behaviour(self):
+        at = self._run()
+        text = " ".join(m.value for m in at.markdown)
+        assert "Phase 2" not in text
+        assert "not yet shipped" not in text
+        assert "components.html" not in text      # globe is a Plotly chart now
+        assert "day by day" not in text           # Play steps one month at a time
+        assert "month" in text and "Play" in text

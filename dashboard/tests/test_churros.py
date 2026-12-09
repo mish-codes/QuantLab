@@ -44,6 +44,41 @@ class TestChurros:
         )
 
 
+class TestChurrosAuthGate:
+    """Password check: constant-time comparison, no crash on odd input."""
+
+    def _submit(self, password):
+        import hmac
+        from unittest.mock import patch
+
+        secrets = {"admin": {"password": "s3cret-pw"}}
+        with patch("streamlit.secrets", secrets), \
+                patch("hmac.compare_digest", wraps=hmac.compare_digest) as compare:
+            at = AppTest.from_file(str(DASHBOARD / "pages/99_Churros.py"), default_timeout=15)
+            at.run()
+            at.text_input[0].set_value(password)
+            next(b for b in at.button if b.label == "Unlock").click().run()
+        return at, compare
+
+    def test_correct_password_unlocks(self):
+        at, compare = self._submit("s3cret-pw")
+        assert not at.exception, f"Page crashed: {at.exception}"
+        assert at.session_state["admin_authed"] is True
+        assert compare.called
+
+    def test_wrong_password_is_rejected(self):
+        at, compare = self._submit("nope")
+        assert not at.exception, f"Page crashed: {at.exception}"
+        assert at.session_state["admin_authed"] is False
+        assert any("Incorrect password" in e.value for e in at.error)
+        assert compare.called
+
+    def test_non_ascii_password_is_rejected_without_crashing(self):
+        at, _ = self._submit("pässwörd")
+        assert not at.exception, f"Page crashed: {at.exception}"
+        assert at.session_state["admin_authed"] is False
+
+
 # ── render_admin unit tests ──────────────────────────────────────────
 # These cover the Render DB recreate flow's failure modes directly,
 # without going through AppTest.

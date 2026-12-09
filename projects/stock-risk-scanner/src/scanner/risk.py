@@ -3,13 +3,20 @@ import pandas as pd
 from src.scanner.models import RiskMetrics
 
 
-def calculate_risk_metrics(prices: pd.DataFrame, weights: list[float]) -> RiskMetrics:
-    # Daily log returns per asset
-    log_returns = np.log(prices / prices.shift(1)).dropna()
+def portfolio_log_returns(prices: pd.DataFrame, weights: list[float]) -> np.ndarray:
+    """Daily portfolio log returns, with weights held constant each day.
 
-    # Portfolio returns (weighted sum)
-    w = np.array(weights)
-    portfolio_returns = log_returns.values @ w
+    Simple returns aggregate across assets (R_p = sum w_i * R_i); log
+    returns do not. So weight the per-asset simple returns first, then
+    convert the portfolio return to a log return, which sums over time.
+    """
+    simple_returns = prices.pct_change().dropna()
+    portfolio_simple = simple_returns.to_numpy() @ np.asarray(weights, dtype=float)
+    return np.log1p(portfolio_simple)
+
+
+def calculate_risk_metrics(prices: pd.DataFrame, weights: list[float]) -> RiskMetrics:
+    portfolio_returns = portfolio_log_returns(prices, weights)
 
     # VaR (95%) — 5th percentile
     var = float(np.percentile(portfolio_returns, 5))

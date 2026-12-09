@@ -49,10 +49,10 @@ class CurveCache:
         self._r = redis_client
 
     def _safe(self, fn, default=None):
-        """Execute a Redis operation; return *default* on any error."""
+        """Execute a Redis operation; return *default* if Redis fails."""
         try:
             return fn()
-        except (redis.ConnectionError, redis.TimeoutError, Exception):
+        except redis.RedisError:  # base of ConnectionError, TimeoutError, ...
             return default
 
     # ---- curves ----

@@ -10,6 +10,7 @@ Required st.secrets keys:
     render.*                    see render_admin.py docstring
 """
 
+import hmac
 import sys
 import time
 from datetime import datetime, timezone
@@ -36,7 +37,9 @@ if not st.session_state.admin_authed:
         pw = st.text_input("Admin password", type="password")
         if st.form_submit_button("Unlock"):
             expected = st.secrets.get("admin", {}).get("password")
-            if expected and pw == expected:
+            # Constant-time comparison; compare bytes so non-ASCII input
+            # can't raise TypeError.
+            if expected and hmac.compare_digest(pw.encode(), str(expected).encode()):
                 st.session_state.admin_authed = True
                 st.rerun()
             else:

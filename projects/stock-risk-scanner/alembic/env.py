@@ -1,5 +1,5 @@
-# projects/stock-risk-scanner/alembic/env.py
 import asyncio
+import os
 from logging.config import fileConfig
 
 from alembic import context
@@ -11,6 +11,12 @@ from src.scanner.db_models import Base
 config = context.config
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
+
+# Use the same DATABASE_URL as the app when it is set; alembic.ini only holds
+# a placeholder. "%" is escaped because the ini parser treats it as interpolation.
+database_url = os.getenv("DATABASE_URL")
+if database_url:
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
 target_metadata = Base.metadata
 

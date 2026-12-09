@@ -16,7 +16,7 @@ from data import fetch_sonia, fetch_estr, fetch_sofr
 from page_init import setup_page
 from test_tab import render_test_tab
 
-tab_app, tab_tests = setup_page("Benchmark Rates", "SOFR, SONIA, and ESTR — fixed vs floating rate swap value")
+tab_app, tab_tests = setup_page("Benchmark Rates", "SOFR, SONIA, and €STR — fixed vs floating rate swap value")
 
 with tab_app:
     with st.expander("How it works"):

@@ -61,6 +61,11 @@ def mock_yfinance(sample_ohlcv_df, sample_multi_stock_df):
 
     def fake_download(tickers, **kwargs):
         if isinstance(tickers, list) and len(tickers) > 1:
+            # Like yfinance, return one column per requested ticker, so
+            # pages that multiply prices by a weight vector get matching
+            # shapes. Unknown tickers fall back to the full sample frame.
+            if set(tickers) <= set(sample_multi_stock_df.columns):
+                return sample_multi_stock_df[tickers]
             return sample_multi_stock_df
         return sample_ohlcv_df
 
@@ -132,6 +137,16 @@ def mock_requests():
             resp.text = "KEY,FREQ,REF_AREA,INSTRUMENT_TYPE,MATURITY,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE\nEST.B.EU000A2X2A25.WT,,,,,,2025-01-02,2.90\nEST.B.EU000A2X2A25.WT,,,,,,2025-01-03,2.90\nEST.B.EU000A2X2A25.WT,,,,,,2025-01-06,2.65\n"
         elif "newyorkfed" in url:
             resp.text = "effectiveDate,percentRate\n2025-01-02,4.33\n2025-01-03,4.33\n2025-01-06,4.33\n"
+        elif "/api/scans" in url:
+            # Scanner API: GET /api/scans returns a list of recent scans.
+            resp.json.return_value = [
+                {
+                    "tickers": ["AAPL", "MSFT"],
+                    "var_pct": -2.1,
+                    "sharpe_ratio": 0.6,
+                    "created_at": "2026-04-09T00:00:00Z",
+                }
+            ]
         elif "render" in url or "localhost" in url:
             resp.json.return_value = {"status": "ok"}
         else:

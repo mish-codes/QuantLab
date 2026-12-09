@@ -174,8 +174,48 @@ with tab_all:
             )
 
 # ─────────────────────────────────────────────────────────────
-# System Health — preserved from original
+# System Health — shared infrastructure + external API checks
 # ─────────────────────────────────────────────────────────────
+
+_API_CHECKS = {
+    "yfinance (Yahoo Finance)": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=1d",
+    "CoinGecko": "https://api.coingecko.com/api/v3/ping",
+    "Open Exchange Rates": "https://open.er-api.com/v6/latest/USD",
+    "Bank of England (SONIA)": "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2025&Dateto=02/Jan/2025&SeriesCodes=IUDSNPY&CSVF=TN&UsingCodes=Y",
+    "ECB Data API (€STR)": "https://data-api.ecb.europa.eu/service/data/EST/B.EU000A2X2A25.WT?format=csvdata&startPeriod=2025-01-01&endPeriod=2025-01-02",
+    "New York Fed (SOFR)": "https://markets.newyorkfed.org/api/rates/secured/sofr/search.csv?startDate=2025-01-02&endDate=2025-01-02&type=rate",
+    "Land Registry PPD": "https://price-paid-data.publicdata.landregistry.gov.uk/pp-monthly-update-new-version.csv",
+    "OpenStreetMap Overpass": "https://overpass-api.de/api/status",
+    "GitHub API": f"https://api.github.com/repos/{GITHUB_REPO}",
+}
+
+
+def _check_api(url: str, timeout: float = 8) -> tuple[str, str]:
+    """Return ('ok' | 'slow' | 'down', detail) for one endpoint.
+
+    Uses a streamed GET and closes it after the status line, so the body
+    (e.g. the ~17 MB Land Registry CSV) is never downloaded.
+    """
+    try:
+        start = time.time()
+        r = requests.get(url, timeout=timeout, stream=True)
+        elapsed = time.time() - start
+        r.close()
+        if r.status_code == 200:
+            return ("ok", f"{elapsed:.1f}s") if elapsed < 3 else ("slow", f"{elapsed:.1f}s")
+        return ("down", f"HTTP {r.status_code}")
+    except requests.exceptions.Timeout:
+        return ("slow", "Timeout")
+    except Exception as e:
+        return ("down", str(e)[:40])
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def _run_api_checks() -> tuple[dict, str]:
+    """Check every external API; cached for 10 minutes across visitors."""
+    results = {name: _check_api(url) for name, url in _API_CHECKS.items()}
+    return results, time.strftime("%H:%M UTC", time.gmtime())
+
 
 with tab_health:
     tab_app, tab_tests = st.tabs(["App", "Tests"])
@@ -226,46 +266,23 @@ with tab_health:
 
         st.warning(
             "**Render PostgreSQL free tier expires after 30 days.** "
-            "If a project's Database check shows red, recreate the database via the "
-            "Churros admin page (Render DB tab) — one-click delete/create/redeploy. "
+            "If a project's Database check shows red, the database is recreated "
+            "from a password-protected admin page (one-click delete/create/redeploy). "
             "See `docs/MAINTENANCE.md`."
         )
 
         st.markdown("---")
 
         st.markdown("### External APIs & Data Sources")
-        st.caption("Live checks — each API is pinged with a minimal request to verify availability.")
-
-        def check_api(name, url, timeout=8):
-            """Return 'ok', 'slow', or 'down' with response time."""
-            try:
-                start = time.time()
-                r = requests.get(url, timeout=timeout)
-                elapsed = time.time() - start
-                if r.status_code == 200:
-                    return ("ok", f"{elapsed:.1f}s") if elapsed < 3 else ("slow", f"{elapsed:.1f}s")
-                return ("down", f"HTTP {r.status_code}")
-            except requests.exceptions.Timeout:
-                return ("slow", "Timeout")
-            except Exception as e:
-                return ("down", str(e)[:40])
-
-        api_checks = {
-            "yfinance (Yahoo Finance)": "https://query1.finance.yahoo.com/v8/finance/chart/AAPL?interval=1d&range=1d",
-            "CoinGecko": "https://api.coingecko.com/api/v3/ping",
-            "Open Exchange Rates": "https://open.er-api.com/v6/latest/USD",
-            "Bank of England (SONIA)": "https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp?csv.x=yes&Datefrom=01/Jan/2025&Dateto=02/Jan/2025&SeriesCodes=IUDSNPY&CSVF=TN&UsingCodes=Y",
-            "ECB Data API (€STR)": "https://data-api.ecb.europa.eu/service/data/EST/B.EU000A2X2A25.WT?format=csvdata&startPeriod=2025-01-01&endPeriod=2025-01-02",
-            "New York Fed (SOFR)": "https://markets.newyorkfed.org/api/rates/secured/sofr/search.csv?startDate=2025-01-02&endDate=2025-01-02&type=rate",
-            "Land Registry PPD": "https://price-paid-data.publicdata.landregistry.gov.uk/pp-monthly-update-new-version.csv",
-            "OpenStreetMap Overpass": "https://overpass-api.de/api/status",
-            "GitHub API": f"https://api.github.com/repos/{GITHUB_REPO}",
-        }
+        api_results, checked_at = _run_api_checks()
+        st.caption(
+            "Each API is pinged with a minimal request (response headers only). "
+            f"Last checked at {checked_at}; results are cached for 10 minutes."
+        )
 
         cols = st.columns(3)
-        for i, (name, url) in enumerate(api_checks.items()):
+        for i, (name, (status, detail)) in enumerate(api_results.items()):
             with cols[i % 3]:
-                status, detail = check_api(name, url)
                 if status == "ok":
                     st.success(f"**{name}**  \n{detail}")
                 elif status == "slow":
@@ -280,7 +297,7 @@ with tab_health:
 
         st.markdown("---")
         st.markdown("### Per-Project Health")
-        st.markdown("Each project has its own **System Health** tab with API, database, and test checks.")
+        st.markdown("The Stock Risk Scanner has its own **System Health** tab with API, database, and CI checks.")
         st.page_link("pages/1_Stock_Risk_Scanner.py", label="Stock Risk Scanner")
 
     with tab_tests:

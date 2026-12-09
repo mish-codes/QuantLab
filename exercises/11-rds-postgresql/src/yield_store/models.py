@@ -11,15 +11,14 @@ Design notes
   normalised one-row-per-maturity table would be better.
 - ``bonds`` is keyed by ISIN (the global identifier for a security).
 - ``pricing_results`` keeps the full analytical output per bond per date.
+- ``created_at`` columns are tz-aware UTC (``DateTime(timezone=True)``, i.e.
+  timestamptz in Postgres). Without ``timezone=True`` asyncpg rejects the
+  tz-aware default with a "can't subtract offset-naive and offset-aware
+  datetimes" DataError.
 """
 
-import json
 from datetime import date, datetime, UTC
 from sqlalchemy import String, Float, Integer, Date, DateTime, Text, Boolean
-
-# created_at columns are tz-aware UTC. Postgres stores these as timestamptz;
-# without timezone=True asyncpg rejects the tz-aware default with a "can't
-# subtract offset-naive and offset-aware datetimes" DataError.
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 

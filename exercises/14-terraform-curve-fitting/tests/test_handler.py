@@ -1,4 +1,5 @@
 import json
+from unittest.mock import patch
 
 from handler import lambda_handler
 
@@ -59,6 +60,28 @@ class TestLambdaHandler:
         }), None)
         assert response["statusCode"] == 400
 
-    def test_malformed_json_returns_500(self):
+    def test_malformed_json_returns_400(self):
         response = lambda_handler(_event("{not json"), None)
+        assert response["statusCode"] == 400
+        assert json.loads(response["body"]) == {"error": "request body must be valid JSON"}
+
+    def test_non_numeric_values_return_400(self):
+        response = lambda_handler(_event({
+            "maturities": [1.0, 2.0, 3.0, "ten"],
+            "yields": [4.0, 4.2, 4.3, 4.5],
+        }), None)
+        assert response["statusCode"] == 400
+
+    def test_json_that_is_not_an_object_returns_400(self):
+        response = lambda_handler(_event("[1, 2]"), None)
+        assert response["statusCode"] == 400
+
+    def test_unexpected_error_returns_generic_500(self):
+        with patch("handler.fit_nelson_siegel", side_effect=RuntimeError("internal detail")):
+            response = lambda_handler(_event({
+                "maturities": [1.0, 2.0, 3.0, 5.0],
+                "yields": [4.0, 4.2, 4.3, 4.5],
+            }), None)
         assert response["statusCode"] == 500
+        assert json.loads(response["body"]) == {"error": "internal error"}
+        assert "internal detail" not in response["body"]

@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 dependencies = ["numpy>=1.26.0", "scipy>=1.13.0"]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0.0", "moto[s3,sqs,sns]>=5.0.0"]
+dev = ["pytest>=8.0.0"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

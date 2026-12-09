@@ -1,9 +1,10 @@
 """Build dashboard/data/london_ppd_with_bedrooms.parquet.
 
-Joins Land Registry Price Paid Data with the EPC dataset on
-(postcode, normalised first line of address) so each sale is
-enriched with a bedroom count derived from EPC's
-`number-habitable-rooms` field.
+Joins Land Registry Price Paid Data with the EPC dataset on normalised
+postcode. The PPD parquet has no street address, so EPC certificates
+are collapsed to one row per postcode (the most common bedroom band,
+derived from EPC's `number-habitable-rooms` field) and each sale gets
+the typical bedroom count for its postcode.
 
 Usage:
     python dashboard/scripts/build_ppd_with_bedrooms.py
@@ -360,7 +361,7 @@ def main() -> int:
 
     print("Loading EPC...")
     epc = load_all_epc()
-    print(f"  {len(epc):,} unique addresses loaded")
+    print(f"  {len(epc):,} unique postcodes loaded")
 
     print("Joining on postcode...")
     merged = ppd.merge(epc, on="postcode_norm", how="left")

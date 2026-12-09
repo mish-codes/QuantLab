@@ -47,7 +47,7 @@ async def seed() -> None:
         loaded += 1
 
     await engine.dispose()
-    print(f"Seeded {loaded} par-yield rows into {BUCKET}/{PREFIX}.")
+    print(f"Seeded {loaded} par-yield rows into the par_yields table from s3://{BUCKET}/{PREFIX}.")
 
 
 if __name__ == "__main__":

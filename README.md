@@ -12,7 +12,7 @@ Companion blog: [FinBytes](https://mish-codes.github.io/FinBytes/), with longer 
 
 | App | What it does |
 |---|---|
-| [Stock Risk Scanner](https://quantlabs.streamlit.app/Stock_Risk_Scanner) | Portfolio risk scan served by a FastAPI + Postgres backend on Render, with AI-written narratives |
+| [Stock Risk Scanner](https://quantlabs.streamlit.app/Stock_Risk_Scanner) | Portfolio risk scan served by a FastAPI + Postgres backend on Render, with optional AI-written narratives |
 | [VaR & CVaR](https://quantlabs.streamlit.app/VaR_CVaR) | Historical and parametric Value at Risk and Conditional VaR |
 | [Portfolio Optimization](https://quantlabs.streamlit.app/Portfolio_Optimization) | Efficient frontier, max-Sharpe and min-volatility portfolios |
 | [Algo Trading Backtest](https://quantlabs.streamlit.app/Algo_Trading) | SMA-crossover and momentum strategies with equity curves |
@@ -36,13 +36,13 @@ All apps, grouped as they are on the hub:
 
 - **App.** A Streamlit multipage app in `dashboard/`. One registry, `dashboard/lib/projects.py`, drives the hub, so adding an app is one entry there plus a page. Shared UI and the maths behind the pages live in small modules under `dashboard/lib/`, so pages stay thin and the logic is unit-testable.
 - **Data.** The larger datasets (Land Registry prices, contagion events, benchmark rates) are committed as parquet and rebuilt by the ETL scripts in `scripts/` and `dashboard/scripts/`, so those pages don't depend on a live API.
-- **Backend.** `projects/stock-risk-scanner/` is a FastAPI service with SQLAlchemy, Alembic migrations, Postgres and Docker, deployed on Render.
+- **Backend.** [`projects/stock-risk-scanner/`](projects/stock-risk-scanner/) is a FastAPI service with async SQLAlchemy, Alembic, Postgres and Docker, deployed on Render.
 - **Tests and CI.** About 500 dashboard tests (unit tests on `lib/` plus Streamlit `AppTest` page tests) and the backend's pytest suite run in GitHub Actions on every push. The results are published back into the app, where most pages have a Tests tab listing their own tests.
-- **Cloud.** Exercises 09–20 build AWS pieces around fixed-income maths: Lambda behind API Gateway, a GitHub Actions deploy through OIDC (no stored AWS keys), and Terraform for newer infrastructure.
+- **Cloud.** Exercises 09–20 pair fixed-income maths with AWS where it fits: S3 ingestion, RDS, Lambda behind API Gateway, a GitHub Actions deploy through OIDC (no stored AWS keys), SQS/SNS alerts, and Terraform for newer infrastructure.
 
 ## Exercises
 
-Each exercise is self-contained, with its own `pyproject.toml` and tests.
+Each exercise is self-contained, with its own `pyproject.toml`. All except 07 (Docker packaging only) have a pytest suite.
 
 | # | Topic | What it builds |
 |---|---|---|
@@ -53,8 +53,8 @@ Each exercise is self-contained, with its own `pyproject.toml` and tests.
 | 05 | [yfinance](exercises/05-yfinance/) | Market data, pandas, data quality |
 | 06 | [Claude API](exercises/06-claude-api/) | Anthropic SDK, prompts, error handling |
 | 07 | [Docker](exercises/07-docker/) | Dockerfile, compose, multi-stage builds |
-| 08 | [PostgreSQL](exercises/08-postgres-sqlalchemy/) | SQLAlchemy 2.0, async, migrations |
-| 09 | [AWS fundamentals](exercises/09-aws-fundamentals/) | US Treasury par yields |
+| 08 | [PostgreSQL](exercises/08-postgres-sqlalchemy/) | SQLAlchemy 2.0 async models and queries, Postgres via Docker Compose |
+| 09 | [Treasury par-yield data layer](exercises/09-aws-fundamentals/) | US Treasury par yields from FRED, with curve-shape classification |
 | 10 | [S3 ingestion](exercises/10-s3-data-ingestion/) | Treasury par-yield pipeline into S3 |
 | 11 | [RDS PostgreSQL](exercises/11-rds-postgresql/) | Alembic migrations on RDS |
 | 12 | [Lambda + API Gateway](exercises/12-lambda-api-gateway/) | Spot-curve bootstrapping from par yields |
@@ -63,9 +63,9 @@ Each exercise is self-contained, with its own `pyproject.toml` and tests.
 | 15 | [SQS / SNS](exercises/15-sqs-sns-credit-spreads/) | Credit spreads and CDS default-probability bootstrapping |
 | 16 | [WebSockets](exercises/16-websockets-realtime/) | Real-time message handler |
 | 17 | [ElastiCache Redis](exercises/17-elasticache-redis/) | Cache layer for bond pricing |
-| 18 | [Terraform, advanced](exercises/18-terraform-advanced/) | Default-probability term structure from CDS curves |
-| 19 | [CloudWatch](exercises/19-cloudwatch-oas/) | Option-adjusted spread and Z-spread |
-| 20 | [Integration testing](exercises/20-integration-testing-var/) | Portfolio credit VaR by Monte Carlo |
+| 18 | [CDS default-probability term structure](exercises/18-terraform-advanced/) | Piecewise hazard rates, survival curves and expected loss from CDS spreads |
+| 19 | [OAS and Z-spread](exercises/19-cloudwatch-oas/) | Option-adjusted spread on a binomial rate tree, plus Z-spread |
+| 20 | [Portfolio credit VaR by Monte Carlo](exercises/20-integration-testing-var/) | Correlated spread shocks (Cholesky) and spread duration |
 
 ## Repo layout
 
@@ -85,7 +85,7 @@ Python 3.11.
 cd dashboard
 pip install -r requirements.txt
 streamlit run app.py      # opens on the CV; the hub is at /QuantLabs
-pytest tests/ -q          # run from dashboard/: page tests use relative paths
+pytest tests/ -q          # same command CI runs
 ```
 
 Backend:

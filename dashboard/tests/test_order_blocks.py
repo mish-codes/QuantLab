@@ -4,6 +4,7 @@ yfinance is always mocked: either with synthetic 15-minute bars shaped like
 ``yf.download(..., group_by="ticker")`` output, or with failures (rate limit,
 empty response) to check the page degrades to a friendly warning.
 """
+import logging
 import re
 from pathlib import Path
 from unittest.mock import patch
@@ -109,7 +110,8 @@ class TestOrderBlocksPage:
         text = " ".join(m.value for m in at.markdown)
         for phrase in ("Swing detection", "Break of structure", "Order block",
                        "Fresh / tested / broken", "40% relative volume", "ADX < 20",
-                       "Chart levels", "not part of the score"):
+                       "Chart levels", "not part of the score",
+                       "Smart Money Concepts", "its own scoring"):
             assert phrase in text, phrase
 
     def test_market_choices(self, intraday_download):
@@ -213,3 +215,23 @@ class TestScan:
         assert not board.empty
         assert board["score"].between(0, 100).all()
         assert board["score"].is_monotonic_decreasing
+
+
+class TestLogging:
+    """Data-layer problems go to the module logger, not stdout."""
+
+    def test_failed_download_is_logged(self, caplog, capsys):
+        with caplog.at_level(logging.WARNING):
+            with patch("yfinance.download", side_effect=Exception("Too Many Requests")):
+                fetch("UK")
+        assert "download failed for UK" in caplog.text
+        assert capsys.readouterr().out == ""
+
+    def test_symbol_that_fails_analysis_is_logged(self, caplog, capsys):
+        bars = {"AAPL": _intraday_bars(["AAPL"])["AAPL"]}
+        with caplog.at_level(logging.WARNING):
+            with patch("lib.orderblocks.data.analyse", side_effect=ValueError("boom")):
+                board = scan(bars)
+        assert board.empty
+        assert "skip AAPL: boom" in caplog.text
+        assert capsys.readouterr().out == ""

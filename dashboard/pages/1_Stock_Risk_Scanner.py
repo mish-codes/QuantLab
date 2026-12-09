@@ -27,33 +27,8 @@ def rag(s):
     if s == "error": return "#dc3545", "#fff"
     return "#ffc107", "#333"
 
-from pathlib import Path
 
-st.set_page_config(page_title="Stock Risk Scanner | FinBytes QuantLabs", page_icon="assets/logo.png", layout="wide")
-
-HERE = Path(__file__).parent.parent
-
-# Custom sidebar (auto-nav is hidden)
-st.sidebar.image(str(HERE / "assets" / "logo.png"), width=180)
-st.sidebar.title("FinBytes QuantLabs")
-st.sidebar.markdown("**Built by** [Manisha](https://mish-codes.github.io/FinBytes/)")
-st.sidebar.markdown("---")
-st.sidebar.markdown("### Projects")
-try:
-    st.sidebar.page_link("pages/1_Stock_Risk_Scanner.py", label="Stock Risk Scanner", icon="📊")
-except Exception:
-    st.sidebar.markdown("- Stock Risk Scanner")
-st.sidebar.markdown("*More coming soon...*")
-st.sidebar.markdown("---")
-try:
-    st.sidebar.page_link("app.py", label="System Health", icon="🩺")
-except Exception:
-    st.sidebar.markdown("- System Health")
-st.sidebar.markdown("---")
-st.sidebar.markdown(
-    "[GitHub](https://github.com/mish-codes/QuantLab) · "
-    "[Blog](https://mish-codes.github.io/FinBytes/quant-lab/stock-risk-scanner/)"
-)
+st.set_page_config(page_title="Stock Risk Scanner", page_icon="assets/logo.png", layout="wide")
 
 API_URL = st.secrets.get("API_URL", "http://localhost:8000")
 GITHUB_REPO = "mish-codes/QuantLab"
@@ -86,15 +61,16 @@ SAMPLE_RESULT = {
     "sharpe_ratio": 0.61,
     "narrative": (
         "Portfolio AAPL, MSFT, GOOG: VaR -2.14%, CVaR -3.19%, "
-        "Max Drawdown -19.37%, Volatility 23.89%, Sharpe 0.61. "
-        "This is a moderately volatile tech-heavy portfolio with "
-        "acceptable risk-adjusted returns."
+        "Max Drawdown -19.37%, Volatility 23.89%, Sharpe 0.61"
     ),
     "error_message": None,
 }
 
 # ============================================================
-render_page_header("Stock Risk Scanner", "Full-stack portfolio risk analysis with FastAPI, Postgres, and Claude")
+render_page_header(
+    "Stock Risk Scanner",
+    "Full-stack portfolio risk analysis with FastAPI and Postgres, plus an optional AI narrative",
+)
 
 tab_app, tab_health, tab_arch, tab_tests = st.tabs(["App", "System Health", "Architecture", "Tests"])
 
@@ -103,8 +79,9 @@ tab_app, tab_health, tab_arch, tab_tests = st.tabs(["App", "System Health", "Arc
 # ============================================================
 with tab_app:
     st.markdown(
-        "Enter stock tickers and portfolio weights to analyse risk metrics "
-        "with AI-powered commentary."
+        "Enter stock tickers and portfolio weights to analyse risk metrics. "
+        "Each scan comes with a formatted metrics summary, plus an optional AI "
+        "narrative (shown when an Anthropic API key is configured)."
     )
 
     # Preset buttons
@@ -276,15 +253,15 @@ Return per unit of risk. Above 1.0 = good (adequately compensated). Below 0.5 = 
 
 **Allocation Pie** — Your weight split. If one slice dominates, a single stock's bad day becomes the portfolio's bad day.
 
-**Reading a scan result:** Start with Sharpe (is risk worth it?) → check drawdown (can you tolerate the worst dip?) → look at the price chart (are stocks correlated?) → read the AI narrative.
+**Reading a scan result:** Start with Sharpe (is risk worth it?) → check drawdown (can you tolerate the worst dip?) → look at the price chart (are stocks correlated?) → read the narrative.
             """)
 
-        st.markdown("### AI Risk Narrative")
+        st.markdown("### Risk Narrative")
         st.info(data.get("narrative", "No narrative available."))
         st.caption(
-            "Currently showing a **formatted summary** of the metrics. "
-            "When the Claude API is enabled, this section provides a rich, "
-            "plain-English risk assessment — for example:"
+            "This deployment shows a **formatted summary** of the metrics. "
+            "The backend can also write an optional AI narrative (shown when "
+            "an Anthropic API key is configured). Example of that output:"
         )
         st.markdown(
             "> *\"This tech-heavy portfolio carries moderate risk. The 95% VaR of "
@@ -394,106 +371,14 @@ with tab_health:
         st.session_state._health_db = db_status.get("status", "unknown")
         st.session_state._health_ci = ci_status["status"]
 
-        # Test runner
-        st.markdown("### Test Suite — 35 tests (27 backend + 8 dashboard)")
-
-        ci_passing = ci_status.get("conclusion") == "success" if ci_status.get("status") != "unknown" else None
-
-        if ci_passing is True:
-            st.success("All 35 tests passing")
-        elif ci_passing is False:
-            st.error("Some tests failing — check CI for details")
-        else:
-            st.info("CI status unavailable — showing test inventory")
-
-        st.markdown("#### Backend Tests (27)")
-        TEST_MODULES = {
-            "🌐 API Endpoints (test_api.py)": [
-                ("test_health", "GET /health returns 200"),
-                ("test_db_connected", "GET /api/health/db returns connected"),
-                ("test_returns_pending", "POST /api/scan returns 202 + pending"),
-                ("test_returns_scan_by_id", "GET /api/scans/{id} returns scan"),
-                ("test_returns_404_for_missing_id", "GET /api/scans/9999 returns 404"),
-                ("test_returns_list", "GET /api/scans returns list"),
-            ],
-            "🗄️ Database Layer (test_db_layer.py)": [
-                ("test_creates_pending_record", "Insert pending scan record"),
-                ("test_updates_to_complete", "Update scan to complete with metrics"),
-                ("test_updates_to_failed", "Update scan to failed with error"),
-                ("test_returns_record_by_id", "Fetch scan by ID"),
-                ("test_returns_none_for_missing_id", "Returns None for missing ID"),
-                ("test_returns_completed_scans_newest_first", "Recent scans ordered newest first"),
-            ],
-            "📋 Pydantic Models (test_models.py)": [
-                ("test_valid_request", "Valid request accepted"),
-                ("test_tickers_uppercased", "Tickers auto-uppercased"),
-                ("test_mismatched_lengths_raises", "Mismatched tickers/weights raises ValueError"),
-                ("test_weights_not_summing_to_one_raises", "Bad weight sum raises ValueError"),
-                ("test_risk_metrics_fields", "RiskMetrics stores all 5 fields"),
-                ("test_scan_result_fields", "ScanResult stores all fields"),
-            ],
-            "📊 Risk Calculations (test_risk.py)": [
-                ("test_var_and_cvar", "VaR is negative, CVaR worse than VaR"),
-                ("test_max_drawdown", "Max drawdown calculation correct"),
-                ("test_sharpe_ratio_sign", "Sharpe positive for uptrend, negative for downtrend"),
-            ],
-            "📈 Market Data (test_market_data.py)": [
-                ("test_successful_fetch", "yfinance download returns correct DataFrame"),
-                ("test_empty_data_raises", "Empty data raises ValueError"),
-            ],
-            "🤖 AI Narrative (test_narrative.py)": [
-                ("test_generate_with_api", "Claude API returns narrative"),
-                ("test_generate_api_error_returns_fallback", "API error returns fallback string"),
-                ("test_generate_no_api_key_returns_fallback", "No API key returns fallback string"),
-            ],
-            "🔄 Scanner Pipeline (test_scanner.py)": [
-                ("test_full_pipeline", "Full pipeline: fetch → risk → narrative → result"),
-            ],
-        }
-
-        for module_name, tests in TEST_MODULES.items():
-            tc = len(tests)
-            if ci_passing is True:
-                header = f"{module_name} — ✅ {tc}/{tc} passed"
-            elif ci_passing is False:
-                header = f"{module_name} — ⚠️ {tc} tests (check CI)"
-            else:
-                header = f"{module_name} — {tc} tests"
-
-            with st.expander(header):
-                for test_name, test_desc in tests:
-                    icon = "✅" if ci_passing is True else "⚠️" if ci_passing is False else "⬜"
-                    st.markdown(f"&nbsp;&nbsp;&nbsp;&nbsp;{icon} `{test_name}` — {test_desc}")
-
-        st.markdown("#### Dashboard Tests (8)")
-        DASHBOARD_TESTS = {
-            "🖥️ Landing Page (test_app.py)": [
-                ("test_loads_without_error", "Landing page renders without crash"),
-                ("test_shows_title", "Shows FinBytes QuantLabs title"),
-            ],
-            "📊 Scanner Page (test_app.py)": [
-                ("test_loads_without_error", "Scanner page renders without crash"),
-                ("test_shows_title", "Shows Stock Risk Scanner title"),
-                ("test_has_three_tabs", "Page has App, System Health, Architecture tabs"),
-                ("test_has_scan_button", "Scan button is present"),
-                ("test_has_preset_buttons", "Tech Giants, Safe Haven, Balanced presets"),
-                ("test_has_equal_weight_button", "Equal Weight button is present"),
-            ],
-        }
-
-        for module_name, tests in DASHBOARD_TESTS.items():
-            tc = len(tests)
-            if ci_passing is True:
-                header = f"{module_name} — ✅ {tc}/{tc} passed"
-            elif ci_passing is False:
-                header = f"{module_name} — ⚠️ {tc} tests (check CI)"
-            else:
-                header = f"{module_name} — {tc} tests"
-
-            with st.expander(header):
-                for test_name, test_desc in tests:
-                    icon = "✅" if ci_passing is True else "⚠️" if ci_passing is False else "⬜"
-                    st.markdown(f"&nbsp;&nbsp;&nbsp;&nbsp;{icon} `{test_name}` — {test_desc}")
+        # Test results
+        st.markdown("### Tests")
+        st.markdown(
+            "Backend tests (API, database layer, risk maths, narrative "
+            "fallback) and dashboard tests run in CI on every push to "
+            "master; the **CI Pipeline** card above shows the latest run. "
+            "Per-test results for this page are in the **Tests** tab."
+        )
 
     else:
         st.info("Click **Run Checks** above to test all services.")
@@ -519,7 +404,7 @@ with tab_arch:
             MASTER --> DASH["Dashboard"]:::dash_s
             API --> DB[("PostgreSQL")]:::db_s
             API --> YF["yfinance"]:::neutral
-            API --> CLAUDE["Claude API"]:::neutral
+            API -.-> CLAUDE["Claude API (optional)"]:::neutral
 
             classDef neutral fill:#f0f2f6,stroke:#ccc,color:#333
             classDef api_s fill:{api_bg},stroke:{api_bg},color:{api_fg}
@@ -539,7 +424,7 @@ with tab_arch:
             MASTER --> DASH["Dashboard"]:::neutral
             API --> DB[("PostgreSQL")]:::neutral
             API --> YF["yfinance"]:::neutral
-            API --> CLAUDE["Claude API"]:::neutral
+            API -.-> CLAUDE["Claude API (optional)"]:::neutral
 
             classDef neutral fill:#f0f2f6,stroke:#ccc,color:#333
         """, height=350)
@@ -554,7 +439,7 @@ with tab_arch:
         SC -->|scan requests| RA[Render API]
         SC -->|chart data| YF[yfinance]
         RA -->|persist| PG[(PostgreSQL)]
-        RA -->|narrative| CL[Claude API]
+        RA -.->|optional narrative| CL[Claude API]
         RA -->|fallback| FB[Summary]
         GH[GitHub Repo] -->|deploy| SC
         GH -->|deploy| RA
@@ -579,8 +464,10 @@ with tab_arch:
         A->>YF: Fetch prices
         YF-->>A: Price data
         Note over A: Calculate risk
-        A->>C: Generate narrative
-        C-->>A: Narrative text
+        opt Anthropic API key configured
+            A->>C: Generate narrative
+            C-->>A: Narrative text
+        end
         A->>DB: Update to complete
         loop Polling
             S->>A: Check status
@@ -602,7 +489,7 @@ with tab_arch:
         SCANNER --> NARR[narrative.py]
         MD --> YF[yfinance]
         RISK --> METRICS[RiskMetrics]
-        NARR --> CLAUDE[Claude API]
+        NARR -.-> CLAUDE["Claude API (optional)"]
         NARR --> FB[Fallback]
         SCANNER --> RESULT[ScanResult]
         MAIN[main.py FastAPI] --> SCANNER

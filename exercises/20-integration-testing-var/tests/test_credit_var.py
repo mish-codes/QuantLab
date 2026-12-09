@@ -35,23 +35,27 @@ class TestCorrelatedShocks:
 
 class TestSpreadDuration:
     def test_positive_duration(self):
-        sd = spread_duration(
-            price=98.0, coupon=5.0, maturity_years=5, spread_bps=100, face=100.0
-        )
+        sd = spread_duration(coupon=5.0, maturity_years=5, spread_bps=100, face=100.0)
         assert sd > 0
 
     def test_longer_maturity_higher_duration(self):
-        sd5 = spread_duration(price=98.0, coupon=5.0, maturity_years=5, spread_bps=100, face=100.0)
-        sd10 = spread_duration(price=95.0, coupon=5.0, maturity_years=10, spread_bps=100, face=100.0)
+        sd5 = spread_duration(coupon=5.0, maturity_years=5, spread_bps=100, face=100.0)
+        sd10 = spread_duration(coupon=5.0, maturity_years=10, spread_bps=100, face=100.0)
         assert sd10 > sd5
+
+    def test_one_year_bond_matches_analytic_cs01(self):
+        # P(y) = 105 / (1 + y) at y = 5% + 0 bp, so |dP/dy| = 105 / 1.05^2
+        # per unit of yield, i.e. 105 / 1.05^2 / 10_000 per bp.
+        sd = spread_duration(coupon=5.0, maturity_years=1, spread_bps=0.0, face=100.0)
+        assert sd == pytest.approx(105 / 1.05**2 / 10_000, rel=1e-6)
 
 
 class TestPortfolioCreditVaR:
     def test_var_is_negative(self):
         """VaR should represent a loss (negative P&L)."""
         positions = [
-            {"price": 98.0, "coupon": 5.0, "maturity_years": 5, "spread_bps": 100, "face": 100.0, "quantity": 1000},
-            {"price": 95.0, "coupon": 4.5, "maturity_years": 10, "spread_bps": 150, "face": 100.0, "quantity": 500},
+            {"coupon": 5.0, "maturity_years": 5, "spread_bps": 100, "face": 100.0, "quantity": 1000},
+            {"coupon": 4.5, "maturity_years": 10, "spread_bps": 150, "face": 100.0, "quantity": 500},
         ]
         corr = np.array([[1.0, 0.6], [0.6, 1.0]])
         spread_vols = np.array([50, 80])
@@ -66,8 +70,8 @@ class TestPortfolioCreditVaR:
     def test_higher_correlation_higher_var(self):
         """More correlation -> worse tail loss."""
         positions = [
-            {"price": 98.0, "coupon": 5.0, "maturity_years": 5, "spread_bps": 100, "face": 100.0, "quantity": 1000},
-            {"price": 95.0, "coupon": 4.5, "maturity_years": 10, "spread_bps": 150, "face": 100.0, "quantity": 500},
+            {"coupon": 5.0, "maturity_years": 5, "spread_bps": 100, "face": 100.0, "quantity": 1000},
+            {"coupon": 4.5, "maturity_years": 10, "spread_bps": 150, "face": 100.0, "quantity": 500},
         ]
         spread_vols = np.array([50, 80])
 
@@ -78,3 +82,18 @@ class TestPortfolioCreditVaR:
         var_high = portfolio_credit_var(positions, high_corr, spread_vols, 0.95, 10000, seed=42)
 
         assert var_high < var_low  # more negative = worse
+
+    def test_var_depends_on_notional_not_how_it_is_split(self):
+        """One bond of face 1,000 carries the same risk as ten of face 100."""
+        corr = np.array([[1.0]])
+        spread_vols = np.array([50])
+        bond = {"coupon": 5.0, "maturity_years": 5, "spread_bps": 100}
+
+        one_big = portfolio_credit_var(
+            [{**bond, "face": 1000.0, "quantity": 1}], corr, spread_vols, 0.95, 10000, seed=42,
+        )
+        ten_small = portfolio_credit_var(
+            [{**bond, "face": 100.0, "quantity": 10}], corr, spread_vols, 0.95, 10000, seed=42,
+        )
+
+        assert one_big == pytest.approx(ten_small, rel=1e-9)

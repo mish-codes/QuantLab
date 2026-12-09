@@ -8,6 +8,7 @@ dependencies = [
     "alembic>=1.13.0",
     "psycopg2-binary>=2.9.9",
     "pydantic>=2.7.0",
+    "boto3>=1.34.0",  # scripts/seed_from_s3.py
 ]
 
 [project.optional-dependencies]

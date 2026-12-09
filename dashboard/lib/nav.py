@@ -20,9 +20,9 @@ _GLOBAL_STYLES = """
 }
 
 /* Body font override — universal selector with !important.
-   Streamlit's emotion CSS injects font-family on every wrapper class,
-   so the only reliable override is to bomb everything with * !important
-   and then re-set headings + icons to their proper fonts. */
+   Streamlit's emotion CSS sets font-family on every wrapper class, so
+   the only reliable override is a universal * rule with !important;
+   headings and icon fonts are then restored below. */
 * {
     font-family: var(--ql-font-body) !important;
 }
@@ -340,8 +340,11 @@ html body [data-testid="stSidebar"] a[data-testid="stPageLink-NavLink"] {
 def render_sidebar():
     """Render the shared sidebar navigation. Call this at the top of every page.
 
-    Also injects global CSS that applies to all dashboard pages — currently
-    just the smaller/greyer expander-content styling.
+    Also injects the global stylesheet used by every page: brand fonts
+    (Inter body, Fraunces headings, JetBrains Mono stats) with Material
+    icon fonts restored, the page-header and sidebar-brand classes, the
+    hub's card-grid / search / tech-marquee styles, smaller greyer text
+    inside expanders, and tighter sidebar page-link spacing.
 
     Wrapped in try/except because st.page_link fails in AppTest (testing mode).
     """
