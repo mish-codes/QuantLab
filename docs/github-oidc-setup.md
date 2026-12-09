@@ -47,7 +47,7 @@ with:
         {
             "Effect": "Allow",
             "Principal": {
-                "Federated": "arn:aws:iam::349348221529:oidc-provider/token.actions.githubusercontent.com"
+                "Federated": "arn:aws:iam::<ACCOUNT_ID>:oidc-provider/token.actions.githubusercontent.com"
             },
             "Action": "sts:AssumeRoleWithWebIdentity",
             "Condition": {
@@ -83,7 +83,7 @@ Same role → **Permissions** tab → **Add permissions** → **Create inline po
                 "lambda:GetFunction",
                 "lambda:PublishVersion"
             ],
-            "Resource": "arn:aws:lambda:us-east-1:349348221529:function:quant-lab-forward-rates"
+            "Resource": "arn:aws:lambda:us-east-1:<ACCOUNT_ID>:function:quant-lab-forward-rates"
         }
     ]
 }
@@ -94,7 +94,7 @@ Policy name: `QuantLabLambdaDeploy` → **Create policy**.
 ## 5. Copy the role ARN
 
 Back on the role page, copy the **ARN** at the top:
-`arn:aws:iam::349348221529:role/github-actions-quantlab-deploy`
+`arn:aws:iam::<ACCOUNT_ID>:role/github-actions-quantlab-deploy`
 
 ## 6. Add as a GitHub secret
 

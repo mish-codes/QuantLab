@@ -8,7 +8,7 @@
                 "rds:StartDBInstance",
                 "rds:StopDBInstance"
             ],
-            "Resource": "arn:aws:rds:us-east-1:349348221529:db:quant-lab-db"
+            "Resource": "arn:aws:rds:us-east-1:<ACCOUNT_ID>:db:quant-lab-db"
         },
         {
             "Sid": "DescribeAllRDS",
@@ -23,7 +23,7 @@
                 "lambda:GetFunction",
                 "lambda:GetFunctionConfiguration"
             ],
-            "Resource": "arn:aws:lambda:us-east-1:349348221529:function:quant-lab-bootstrap"
+            "Resource": "arn:aws:lambda:us-east-1:<ACCOUNT_ID>:function:quant-lab-bootstrap"
         },
         {
             "Sid": "ReadAPIGateway",

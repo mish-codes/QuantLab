@@ -26,7 +26,7 @@ Paste this JSON (also saved at `docs/rds-admin-policy.json`):
                 "rds:StopDBInstance",
                 "rds:DescribeDBInstances"
             ],
-            "Resource": "arn:aws:rds:us-east-1:349348221529:db:quant-lab-db"
+            "Resource": "arn:aws:rds:us-east-1:<ACCOUNT_ID>:db:quant-lab-db"
         },
         {
             "Sid": "DescribeAllRequiredByAPI",

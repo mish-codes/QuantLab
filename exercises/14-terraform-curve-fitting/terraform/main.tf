@@ -31,6 +31,10 @@ provider "aws" {
   profile = var.aws_profile
 }
 
+# The account ID comes from the active credentials, so it is never
+# hard-coded here.
+data "aws_caller_identity" "current" {}
+
 # --- Lambda function ---
 #
 # 512MB is generous for scipy's optimiser; 60s timeout for Nelder-Mead
@@ -40,7 +44,7 @@ resource "aws_lambda_function" "curve_fitting" {
   function_name = "${var.project_name}-curve-fitting"
   runtime       = "python3.11"
   handler       = "handler.lambda_handler"
-  role          = var.lambda_role_arn
+  role          = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${var.lambda_role_name}"
   timeout       = 60
   memory_size   = 512
 

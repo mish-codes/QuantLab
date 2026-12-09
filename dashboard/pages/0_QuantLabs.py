@@ -83,7 +83,7 @@ _CAT_CHIP_PALETTE = {
     "Quantitative finance & markets":  {"bg": "#dbeafe", "fg": "#1e40af"},
     "Data science & analytics":        {"bg": "#f3e8ff", "fg": "#6b21a8"},
     "Tech demos & references":         {"bg": "#fef3c7", "fg": "#92400e"},
-    "Half-baked":                      {"bg": "#f4f4f4", "fg": "#6b6b6b"},
+    "Experiments":                     {"bg": "#f4f4f4", "fg": "#6b6b6b"},
 }
 _CAT_GRID_STYLE = (
     "display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem;margin-bottom:0.5rem;"
@@ -166,7 +166,7 @@ with tab_all:
 
     for category in PROJECTS_BY_CATEGORY:
         projs = category_with_capstones_last(category)
-        with st.expander(f"{category}  ({len(projs)})", expanded=(category != "Half-baked")):
+        with st.expander(f"{category}  ({len(projs)})", expanded=(category != "Experiments")):
             _ql_html(
                 f'<div style="{_CAT_GRID_STYLE}">'
                 + ''.join(_cat_card_html(p) for p in projs)
