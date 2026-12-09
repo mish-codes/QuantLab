@@ -7,15 +7,17 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
 
-import plotly.graph_objects as go
 import streamlit as st
-from orderblocks.core import find_order_blocks
 from orderblocks.data import MARKETS, fetch, market_open, scan
+from orderblocks.levels import key_levels
+from orderblocks.view import cards_html, chart_header_html, level_chart, rank_label, stat_strip_html
 from page_init import setup_page
 from tech_footer import render_tech_footer
 from test_tab import render_test_tab
 
 TITLE = "Order-block detection & liquidity scoring"
+LEVEL_BARS = 26 * 5  # ~last 5 sessions of 15-minute bars: where the chart levels come from
+CHART_SESSIONS = 2   # sessions drawn; fewer than the level window so a big earlier move can't squash the chart
 
 
 class NoDataError(Exception):
@@ -59,40 +61,31 @@ def render_board(market: str, min_score: int, only_near: bool) -> None:
     if only_near:
         view = view[view["near_ob"]]
 
+    # ---- ranked board
+    left, right = st.columns(2, gap="large")
+    for col, side in ((left, "bull"), (right, "bear")):
+        with col:
+            st.html(cards_html(view, side, min_score))
+
     cols = ["score", "price", "roc_pct", "relvol", "adx", "ob_status", "dist_atr", "ob_bottom", "ob_top"]
     fmt = {"price": "{:.2f}", "roc_pct": "{:+.2f}%", "relvol": "{:.2f}x", "adx": "{:.0f}",
            "dist_atr": "{:.2f}", "ob_bottom": "{:.2f}", "ob_top": "{:.2f}", "score": "{:.0f}"}
-    left, right = st.columns(2)
-    for col, side, title in ((left, "bull", "Bullish"), (right, "bear", "Bearish")):
-        with col:
-            t = view[view["structure"] == side][cols].head(20)
-            st.subheader(f"{title} ({len(t)})")
+    with st.expander("All numbers"):
+        for side, title in (("bull", "Bullish"), ("bear", "Bearish")):
+            t = view[view["structure"] == side][cols]
+            st.markdown(f"**{title} ({len(t)})**")
             st.dataframe(t.style.format(fmt, na_rep="–"), width="stretch")
 
     # ---- chart
     sym = st.selectbox("Chart", board.index.tolist())
-    df = bars[sym].dropna(subset=["Close"]).iloc[-26 * 5 :]  # ~last 5 sessions
+    row = board.loc[sym]
     full = bars[sym].dropna(subset=["Close"])
-    blocks, structure = find_order_blocks(full)
-
-    # string x labels on a category axis hide overnight/weekend gaps
-    labels = df.index.strftime("%d %b %H:%M").tolist()
-    fig = go.Figure(go.Candlestick(x=labels, open=df["Open"], high=df["High"],
-                                   low=df["Low"], close=df["Close"], name=sym))
-    live = [b for b in blocks if b.status != "broken"]
-    shown = [b for b in live if b.kind == "bull"][-3:] + [b for b in live if b.kind == "bear"][-3:]
-    for b in shown:
-        start = labels[0] if b.start < df.index[0] else labels[df.index.get_loc(b.start)]
-        colour = "rgba(38,166,154,{a})" if b.kind == "bull" else "rgba(239,83,80,{a})"
-        alpha = 0.35 if b.status == "fresh" else 0.15
-        fig.add_shape(type="rect", xref="x", x0=start, x1=labels[-1], y0=b.bottom, y1=b.top,
-                      fillcolor=colour.format(a=alpha), line_width=0, layer="below")
-    fig.update_layout(height=550, xaxis_rangeslider_visible=False,
-                      title=f"{sym} · structure: {structure} · shaded = live order blocks "
-                            "(darker = untested)")
-    fig.update_xaxes(type="category", nticks=10)
-    st.plotly_chart(fig, width="stretch")
-    st.write(board.loc[sym, cols + ["live_obs", "last_bar"]].to_frame().T)
+    levels = key_levels(full.iloc[-LEVEL_BARS:], row["structure"])
+    sessions = full.index.normalize().unique()
+    shown = full[full.index.normalize() >= sessions[-CHART_SESSIONS]]
+    st.html(chart_header_html(sym, row, rank_label(view, sym)))
+    st.plotly_chart(level_chart(shown, row, levels), width="stretch")
+    st.html(stat_strip_html(row))
 
 
 tab_app, tab_tests = setup_page(
@@ -108,6 +101,7 @@ with tab_app:
         - **Order block (OB):** the last opposite candle before the move that broke structure — for a bullish break, the last bearish candle at or before the move's lowest low (mirrored for bearish).
         - **Fresh / tested / broken:** an OB is *fresh* until price trades back into it (*tested*), and *broken* once a later close goes through its far side.
         - **Score (0–100, ranked within each market):** 40% relative volume (today's volume so far vs the same time of day on previous sessions), 30% momentum aligned with the structure, 30% ADX trend strength. The score is zeroed when ADX < 20 (choppy), when momentum runs against the structure, or when there is no structure yet.
+        - **Chart levels:** Resistance is the nearest confirmed swing high above the last price and Support the nearest swing low below it, both from the last ~5 sessions (the chart itself shows the last 2). Liquidity is the next swing low below support (next swing high above resistance for a bearish structure), where resting stops tend to cluster. They are drawn on the chart only and are not part of the score.
         """)
 
     c1, c2, c3, c4 = st.columns([1.2, 1.5, 1.6, 0.8])

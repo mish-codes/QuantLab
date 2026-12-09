@@ -4,6 +4,7 @@ yfinance is always mocked: either with synthetic 15-minute bars shaped like
 ``yf.download(..., group_by="ticker")`` output, or with failures (rate limit,
 empty response) to check the page degrades to a friendly warning.
 """
+import re
 from pathlib import Path
 from unittest.mock import patch
 
@@ -71,10 +72,21 @@ def _run():
     return at
 
 
+def _visible(html: str) -> str:
+    """Text a visitor sees in an st.html block: no <style> rules, no tags."""
+    html = re.sub(r"(?is)<style.*?</style>", " ", html)
+    return re.sub(r"<[^>]+>", " ", html)
+
+
 def _page_text(at) -> str:
-    parts = [m.value for m in at.markdown] + [c.value for c in at.caption]
-    parts += [s.value for s in at.subheader] + [w.value for w in at.warning]
-    parts += [e.label for e in at.expander]
+    """Visible text of the App tab. The Tests tab is left out on purpose: it
+    lists test names (e.g. test_no_setups_or_signals_wording), which aren't
+    the app's own wording."""
+    app = at.tabs[0]
+    parts = [m.value for m in app.markdown] + [c.value for c in app.caption]
+    parts += [s.value for s in app.subheader] + [w.value for w in app.warning]
+    parts += [e.label for e in app.expander]
+    parts += [_visible(h.value) for h in app.get("html")]
     return " ".join(parts)
 
 
@@ -96,7 +108,8 @@ class TestOrderBlocksPage:
         assert "Methodology" in [e.label for e in at.expander]
         text = " ".join(m.value for m in at.markdown)
         for phrase in ("Swing detection", "Break of structure", "Order block",
-                       "Fresh / tested / broken", "40% relative volume", "ADX < 20"):
+                       "Fresh / tested / broken", "40% relative volume", "ADX < 20",
+                       "Chart levels", "not part of the score"):
             assert phrase in text, phrase
 
     def test_market_choices(self, intraday_download):
@@ -108,16 +121,38 @@ class TestOrderBlocksPage:
         captions = " ".join(c.value for c in at.caption)
         assert "delayed" in captions and "not investment advice" in captions
 
-    def test_renders_bull_and_bear_tables(self, intraday_download):
+    def test_renders_bull_and_bear_boards(self, intraday_download):
+        at = _run()
+        html = " ".join(h.value for h in at.html)
+        assert "Bullish (" in html and "Bearish (" in html
+        assert "2h" in html, "expected at least one ranked card"
+        assert "All numbers" in [e.label for e in at.expander]
+
+    def test_all_numbers_keeps_the_tables(self, intraday_download):
         at = _run()
         assert len(at.dataframe) >= 2
-        subheaders = " ".join(s.value for s in at.subheader)
-        assert "Bullish" in subheaders and "Bearish" in subheaders
+
+    def test_chart_shows_last_two_sessions(self, intraday_download):
+        """A big move earlier in the week mustn't squash the levels: the chart
+        covers two sessions (levels still come from five)."""
+        import json
+        at = _run()
+        fig = json.loads(at.get("plotly_chart")[0].proto.spec)
+        days = {label[:6] for label in fig["data"][0]["x"]}
+        assert len(days) == 2, sorted(days)
+
+    def test_chart_renders(self, intraday_download):
+        at = _run()
+        assert len(at.get("plotly_chart")) >= 1
+        html = " ".join(h.value for h in at.html)
+        assert "Rel. volume" in html, "expected the stat strip under the chart"
 
     def test_no_setups_or_signals_wording(self, intraday_download):
         at = _run()
         text = _page_text(at).lower()
-        assert "setup" not in text and "signal" not in text
+        assert "not investment advice" in text, "App-tab text came back empty"
+        for word in ("setup", "signal", "best trade", "entry", "exit"):
+            assert word not in text, word
 
     @pytest.mark.parametrize("market", ["UK", "India"])
     def test_switch_market(self, intraday_download, market):
