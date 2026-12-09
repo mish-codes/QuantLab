@@ -187,16 +187,24 @@ with tab_render:
         if do_recreate:
             with st.status("Recreating Render Postgres...", expanded=True) as status_box:
                 try:
-                    st.write(f"1/6 Deleting old Postgres `{render_cfg.postgres_id}`...")
-                    existed = render_client.delete_postgres(render_cfg.postgres_id)
+                    # Find the DB by name on Render, not by the id in secrets:
+                    # that id goes stale after every recreate, and an expired
+                    # DB still holds the name until Render's grace period ends.
+                    st.write(f"1/6 Looking up Postgres named `{render_cfg.db_name}` on Render...")
+                    matches = render_client.find_postgres_by_name(render_cfg.db_name)
+                    deleted = []
+                    for db in matches:
+                        st.write(f"    → deleting `{db['id']}` (status: {db.get('status', '?')})...")
+                        if render_client.delete_postgres(db["id"]):
+                            deleted.append(db["id"])
 
-                    if existed:
+                    if deleted:
                         st.write("2/6 Waiting 10s for deletion to propagate...")
                         time.sleep(10)
                     else:
                         st.write(
-                            "2/6 Already gone — Render reaps expired free "
-                            "databases automatically. Skipping the wait."
+                            f"2/6 No Postgres named `{render_cfg.db_name}` exists "
+                            "— nothing to delete. Skipping the wait."
                         )
 
                     st.write(f"3/6 Creating new Postgres `{render_cfg.db_name}`...")
@@ -225,7 +233,8 @@ with tab_render:
                     st.success(
                         f"New Postgres id: `{new_pid}`. **Update your Streamlit "
                         f"secret `render.postgres_id` to this value** so the status "
-                        f"tab reads the correct DB next time."
+                        f"panels read the correct DB. (Recreate itself finds the "
+                        f"DB by name, so it works even if you forget.)"
                     )
                     st.info(
                         "The backend will auto-create tables on startup. Seed data "
