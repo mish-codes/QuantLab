@@ -171,6 +171,110 @@ class TestDeletePostgresIdempotency:
             client.delete_postgres("dpg-abc123def456")
 
 
+def _stub_seq(client: RenderClient, responses: list, calls: list):
+    """Serve *responses* in order and record (method, url, params)."""
+    queue = list(responses)
+
+    def fake_request(method, url, **kw):
+        calls.append((method, url, kw.get("params")))
+        return queue.pop(0)
+
+    client.s.request = fake_request
+
+
+def _pg_row(pid: str, name: str, owner_id: str = "tea_test", cursor: str = "c") -> dict:
+    """One entry of Render's GET /postgres list: {"postgres": {...}, "cursor": ...}."""
+    return {
+        "postgres": {"id": pid, "name": name, "status": "suspended",
+                     "owner": {"id": owner_id, "name": "me"}},
+        "cursor": cursor,
+    }
+
+
+class TestFindPostgresByName:
+    """The recreate flow finds the database to delete by *name* on Render,
+    not by the id in Streamlit secrets — that id goes stale after every
+    recreate, and a stale id meant the expired DB kept the name and the
+    create step failed with 409 'name already in use'."""
+
+    def test_queries_render_by_name_and_owner(self):
+        client = _client()
+        calls: list = []
+        _stub_seq(client, [_FakeResponse(200, "[]")], calls)
+
+        client.find_postgres_by_name("test-db")
+
+        method, url, params = calls[0]
+        assert (method, url) == ("GET", "https://api.render.com/v1/postgres")
+        assert params["name"] == "test-db"
+        assert params["ownerId"] == "tea_test"
+
+    def test_returns_unwrapped_exact_name_matches(self):
+        client = _client()
+        calls: list = []
+        body = json.dumps([
+            _pg_row("dpg-expired", "test-db"),
+            _pg_row("dpg-other", "test-db-old"),  # prefix lookalike: not ours
+        ])
+        _stub_seq(client, [_FakeResponse(200, body)], calls)
+
+        found = client.find_postgres_by_name("test-db")
+
+        assert [db["id"] for db in found] == ["dpg-expired"]
+        assert found[0]["status"] == "suspended"
+
+    def test_ignores_databases_owned_by_another_workspace(self):
+        client = _client()
+        calls: list = []
+        body = json.dumps([
+            _pg_row("dpg-mine", "test-db"),
+            _pg_row("dpg-theirs", "test-db", owner_id="tea_someone_else"),
+        ])
+        _stub_seq(client, [_FakeResponse(200, body)], calls)
+
+        assert [db["id"] for db in client.find_postgres_by_name("test-db")] == ["dpg-mine"]
+
+    def test_defaults_to_the_configured_db_name(self):
+        client = _client()
+        calls: list = []
+        _stub_seq(client, [_FakeResponse(200, "[]")], calls)
+
+        client.find_postgres_by_name()
+
+        assert calls[0][2]["name"] == "test-db"
+
+    def test_none_found_returns_empty_list(self):
+        client = _client()
+        calls: list = []
+        _stub_seq(client, [_FakeResponse(200, "[]")], calls)
+
+        assert client.find_postgres_by_name("test-db") == []
+        assert len(calls) == 1
+
+    def test_follows_the_cursor_across_full_pages(self):
+        client = _client()
+        calls: list = []
+        page1 = [_pg_row(f"dpg-noise{i}", f"other-{i}", cursor=f"c{i}") for i in range(99)]
+        page1.append(_pg_row("dpg-first", "test-db", cursor="c99"))
+        page2 = [_pg_row("dpg-second", "test-db", cursor="c100")]
+        _stub_seq(client, [_FakeResponse(200, json.dumps(page1)),
+                           _FakeResponse(200, json.dumps(page2))], calls)
+
+        found = client.find_postgres_by_name("test-db")
+
+        assert [db["id"] for db in found] == ["dpg-first", "dpg-second"]
+        assert len(calls) == 2
+        assert calls[1][2]["cursor"] == "c99"
+
+    def test_auth_failure_still_raises(self):
+        client = _client()
+        calls: list = []
+        _stub_seq(client, [_FakeResponse(401, "unauthorized")], calls)
+
+        with pytest.raises(RenderError):
+            client.find_postgres_by_name("test-db")
+
+
 class TestRenderErrorStatusCode:
     def test_error_carries_the_http_status(self):
         client = _client()

@@ -1,15 +1,17 @@
 """Render REST API client for recreating the free-tier Postgres.
 
 Free Render Postgres expires 30 days after creation. This module lets the
-admin page delete the old DB, create a fresh one with the same name, rewire
-the web service's DATABASE_URL env var, and trigger a redeploy — in one click.
+admin page delete the old DB (found by name), create a fresh one with the
+same name, rewire the web service's DATABASE_URL env var, and trigger a
+redeploy — in one click.
 
 Required Streamlit secrets (in [render] table):
     api_key          Render personal API token (rnd_...)
     owner_id         Render owner id (tea_... or usr_...)
-    postgres_id      Current Postgres instance id (dpg-...)
+    postgres_id      Current Postgres instance id (dpg-...), used by the
+                     status panels only; recreate looks the DB up by name
     service_id       Web service id to update (srv-...)
-    db_name          Name to reuse for the new Postgres
+    db_name          Postgres name: the one recreate deletes and reuses
     plan             'free' (default)
     region           'oregon' (default)
     env_var_key      'DATABASE_URL' (default)
@@ -92,6 +94,38 @@ class RenderClient:
 
     def get_postgres(self, pid: str) -> dict:
         return self._req("GET", f"/postgres/{pid}")
+
+    _PAGE_SIZE = 100  # Render's maximum `limit` for list endpoints
+
+    def find_postgres_by_name(self, name: str | None = None) -> list[dict]:
+        """Every Postgres in this workspace whose name is exactly *name*.
+
+        Defaults to ``cfg.db_name``.  The recreate flow deletes whatever this
+        returns rather than ``cfg.postgres_id``: the id in secrets goes stale
+        after each recreate, while the *name* is what the create step needs
+        free.  An expired free DB keeps its name reserved during Render's
+        grace period, so it must be found and deleted here too.
+        """
+        name = name or self.cfg.db_name
+        params: dict[str, Any] = {
+            "name": name,
+            "ownerId": self.cfg.owner_id,
+            "limit": self._PAGE_SIZE,
+        }
+        found: list[dict] = []
+        while True:
+            page = self._req("GET", "/postgres", params=params)
+            rows = page if isinstance(page, list) else []
+            for row in rows:
+                db = row.get("postgres", row)
+                owner = (db.get("owner") or {}).get("id") or db.get("ownerId")
+                # Render's `name` filter may not be an exact match, so check
+                # the name (and workspace, if reported) ourselves.
+                if db.get("name") == name and owner in (None, self.cfg.owner_id):
+                    found.append(db)
+            if len(rows) < self._PAGE_SIZE or not rows[-1].get("cursor"):
+                return found
+            params = {**params, "cursor": rows[-1]["cursor"]}
 
     def delete_postgres(self, pid: str) -> bool:
         """Delete *pid*; return False if it was already gone.
