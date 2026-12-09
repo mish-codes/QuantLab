@@ -202,7 +202,41 @@ class TestLevelChart:
         for a in fig.layout.annotations:
             assert a.bgcolor and "255,255,255" in a.bgcolor.replace(" ", ""), a.text
 
-    def test_ob_label_sits_at_the_right_end_of_the_band(self):
-        fig = level_chart(_chart_bars(), _chart_row(), LEVELS)
-        ob = next(a for a in fig.layout.annotations if a.text.startswith("Order block"))
-        assert (ob.xanchor, ob.yanchor, ob.y) == ("right", "bottom", 13.5)
+    def test_ob_label_does_not_overlap_price_label(self):
+        """Price sitting in its order block (what the 'within 1 ATR' filter
+        selects) used to stack the OB label on the price label at the right edge."""
+        bars = _chart_bars_around(352.0, 358.6)  # ~8-point span: 0.17 apart is < 1 label
+        row = _chart_row(price=358.6, ob_bottom=357.73, ob_top=358.77)
+        levels = {"resistance": 362.0, "support": 357.70, "liquidity": 354.0}
+        _assert_no_label_overlap(level_chart(bars, row, levels))
+
+    def test_three_close_levels_do_not_overlap(self):
+        bars = _chart_bars_around(350.0, 366.0)  # wide span: 0.3-0.4 apart is < 1 label
+        levels = {"resistance": 358.80, "support": 358.40, "liquidity": 358.10}
+        row = _chart_row(price=366.0, ob_bottom=351.0, ob_top=351.6)
+        _assert_no_label_overlap(level_chart(bars, row, levels))
+
+
+def _chart_bars_around(lo: float, hi: float, n: int = 52) -> pd.DataFrame:
+    idx = pd.date_range("2026-12-08 09:30", periods=n, freq="15min", tz="America/New_York")
+    close = np.linspace(lo, hi, n)
+    return pd.DataFrame({"Open": close, "High": close + 0.15, "Low": close - 0.15,
+                         "Close": close, "Volume": 1000}, index=idx)
+
+
+def _assert_no_label_overlap(fig) -> None:
+    """Approximate each label's pixel box (plot height and label height from
+    view.py) and check no two labels on the same side of the chart overlap."""
+    from lib.orderblocks.view import _LABEL_PX, _PLOT_PX
+    lo, hi = fig.layout.yaxis.range
+    ppu = _PLOT_PX / (hi - lo)
+    boxes = []
+    for a in fig.layout.annotations:
+        base = (a.y - lo) * ppu + (a.yshift or 0)
+        bottom = base if a.yanchor == "bottom" else base - _LABEL_PX
+        side = "left" if a.x < 0.5 else "right"
+        boxes.append((side, bottom, bottom + _LABEL_PX, a.text))
+    for i, (s1, b1, t1, x1) in enumerate(boxes):
+        for s2, b2, t2, x2 in boxes[i + 1:]:
+            if s1 == s2:
+                assert t1 <= b2 + 0.5 or t2 <= b1 + 0.5, f"{x1!r} overlaps {x2!r}"
