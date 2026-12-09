@@ -4,11 +4,14 @@ import pandas as pd
 import numpy as np
 from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestPlottingLibrariesPage:
     def _run(self):
-        at = AppTest.from_file("pages/41_Plotting_Libraries.py", default_timeout=30)
+        at = AppTest.from_file(str(DASHBOARD / "pages/41_Plotting_Libraries.py"), default_timeout=30)
         at.run()
         return at
 

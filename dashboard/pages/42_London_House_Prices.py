@@ -89,14 +89,14 @@ with tab_growth:
     map_col, chart_col = st.columns([1, 1])
 
     with map_col:
-        fig_map = px.choropleth_mapbox(
+        fig_map = px.choropleth_map(
             summary,
             geojson=geojson,
             locations="postcode_district",
             featureidkey="properties.name",
             color="avg_price",
             color_continuous_scale="YlOrRd",
-            mapbox_style="carto-positron",
+            map_style="carto-positron",
             center={"lat": 51.5, "lon": -0.1},
             zoom=9,
             opacity=0.7,
@@ -211,14 +211,14 @@ with tab_brand:
             diff_pct = ((avg_near - avg_far) / avg_far * 100) if avg_far > 0 else 0
             bc3.metric("Premium", f"{diff_pct:+.1f}%")
 
-            fig_brand = px.choropleth_mapbox(
+            fig_brand = px.choropleth_map(
                 summary_all,
                 geojson=geojson,
                 locations="postcode_district",
                 featureidkey="properties.name",
                 color="has_brand",
                 color_discrete_map={True: "#2ea043", False: "#ddd"},
-                mapbox_style="carto-positron",
+                map_style="carto-positron",
                 center={"lat": 51.5, "lon": -0.1},
                 zoom=9,
                 opacity=0.7,
@@ -228,7 +228,7 @@ with tab_brand:
 
             if locs:
                 loc_df = pd.DataFrame(locs)
-                fig_brand.add_trace(go.Scattermapbox(
+                fig_brand.add_trace(go.Scattermap(
                     lat=loc_df["lat"], lon=loc_df["lon"],
                     mode="markers",
                     marker=dict(size=8, color="#e24a4a"),

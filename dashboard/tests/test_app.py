@@ -2,11 +2,14 @@
 import pytest
 from unittest.mock import patch, MagicMock
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestLandingPage:
     def test_loads_without_error(self):
-        at = AppTest.from_file("app.py", default_timeout=10)
+        at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=10)
         at.run()
         assert not at.exception, f"App crashed: {at.exception}"
 
@@ -16,7 +19,7 @@ class TestLandingPage:
         Verify the hero title appears in the rendered markdown output instead
         of via at.title (which only catches st.title() calls).
         """
-        at = AppTest.from_file("app.py", default_timeout=10)
+        at = AppTest.from_file(str(DASHBOARD / "app.py"), default_timeout=10)
         at.run()
         markdown_blobs = " ".join(m.value for m in at.markdown)
         assert "QuantLabs" in markdown_blobs, "QuantLabs hero not found in markdown output"
@@ -25,7 +28,7 @@ class TestLandingPage:
 class TestScannerPage:
     def _run_scanner(self):
         """Run scanner page with mocked external calls."""
-        at = AppTest.from_file("pages/1_Stock_Risk_Scanner.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/1_Stock_Risk_Scanner.py"), default_timeout=15)
         at.run()
         return at
 

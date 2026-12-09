@@ -1,11 +1,14 @@
 """Frontend tests for Stock Risk Scanner page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestStockRiskScanner:
     def _run(self):
-        at = AppTest.from_file("pages/1_Stock_Risk_Scanner.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/1_Stock_Risk_Scanner.py"), default_timeout=15)
         at.run()
         return at
 

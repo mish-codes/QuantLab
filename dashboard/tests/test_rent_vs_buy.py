@@ -1,10 +1,13 @@
 """Frontend tests for the Rent vs Buy London page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 def _run():
-    at = AppTest.from_file("pages/16_Rent_vs_Buy.py", default_timeout=20)
+    at = AppTest.from_file(str(DASHBOARD / "pages/16_Rent_vs_Buy.py"), default_timeout=20)
     at.run()
     return at
 

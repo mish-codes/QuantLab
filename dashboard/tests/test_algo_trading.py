@@ -1,11 +1,14 @@
 """Frontend tests for Algorithmic Trading Backtest page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestAlgoTrading:
     def _run(self):
-        at = AppTest.from_file("pages/37_Algo_Trading.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/37_Algo_Trading.py"), default_timeout=15)
         at.run()
         return at
 
@@ -46,7 +49,7 @@ class TestAlgoTrading:
 
     def test_momentum_mode(self):
         """Switch to Momentum and verify lookback slider appears."""
-        at = AppTest.from_file("pages/37_Algo_Trading.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/37_Algo_Trading.py"), default_timeout=15)
         at.run()
         for r in at.radio:
             if "SMA Crossover" in r.options:
