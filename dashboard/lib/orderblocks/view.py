@@ -156,6 +156,9 @@ _GRID = "#f1f3f5"
 _CHART_FONT = "JetBrains Mono, Menlo, Consolas, monospace"
 _RIGHT_PAD = 6  # empty category slots after the last candle, for the price line
 _LABEL_BG = "rgba(255,255,255,0.85)"  # so candles running behind a label don't cut it up
+_HEIGHT, _MARGIN_T, _MARGIN_B = 480, 10, 30
+_PLOT_PX = _HEIGHT - _MARGIN_T - _MARGIN_B  # plot-area height in pixels
+_LABEL_PX = 17  # one 11px label with its backing
 
 
 def _rgba(hex_colour: str, alpha: float) -> str:
@@ -183,38 +186,44 @@ def level_chart(df: pd.DataFrame, row: pd.Series, levels: dict[str, float | None
     ))
 
     span_vals = [float(df["Low"].min()), float(df["High"].max())]
+    left_labels: list[tuple[float, str, str]] = []  # (y, text, colour), stacked below
 
     # Order-block band: the zone the board row was scored against.
     ob_top, ob_bottom = row.get("ob_top"), row.get("ob_bottom")
     if not (_missing(ob_top) or _missing(ob_bottom)):
         fig.add_shape(type="rect", xref="paper", x0=0, x1=1, y0=ob_bottom, y1=ob_top,
                       fillcolor=_rgba(side_colour, 0.15), line_width=0, layer="below")
-        fig.add_annotation(xref="paper", x=0.995, xanchor="right", y=ob_top, yanchor="bottom",
-                           showarrow=False, bgcolor=_LABEL_BG,
-                           text=f"Order block {ob_bottom:,.2f}–{ob_top:,.2f}",
-                           font=dict(family=_CHART_FONT, size=11, color=side_colour))
+        left_labels.append((float(ob_top), f"Order block {ob_bottom:,.2f}–{ob_top:,.2f}",
+                            side_colour))
         span_vals += [float(ob_bottom), float(ob_top)]
 
-    # Key levels: dashed lines, labels at the left. When two sit close
-    # together, the lower label drops below its line so they don't overlap.
+    # Key levels: dashed lines across the chart.
     styles = {"resistance": ("Resistance", SLATE), "support": ("Support", SLATE),
               "liquidity": ("Liquidity", AMBER)}
-    drawn = sorted((v, k) for k, v in levels.items() if k in styles and not _missing(v))
-    span_vals += [v for v, _ in drawn]
-    lo, hi = min(span_vals), max(span_vals)
-    pad = (hi - lo) * 0.05 or abs(close) * 0.01 or 1.0
-    gap = (hi - lo + 2 * pad) * 0.04
-
-    anchors = ["bottom"] * len(drawn)
-    for i in range(1, len(drawn)):
-        if drawn[i][0] - drawn[i - 1][0] < gap:
-            anchors[i - 1] = "top"
-    for (value, key), anchor in zip(drawn, anchors):
+    for key, value in levels.items():
+        if key not in styles or _missing(value):
+            continue
         name, colour = styles[key]
         fig.add_shape(type="line", xref="paper", x0=0, x1=1, y0=value, y1=value,
                       line=dict(color=colour, width=1.2, dash="dash"), layer="below")
-        fig.add_annotation(xref="paper", x=0.005, xanchor="left", y=value, yanchor=anchor,
-                           showarrow=False, bgcolor=_LABEL_BG, text=f"{name} {value:,.2f}",
+        left_labels.append((float(value), f"{name} {value:,.2f}", colour))
+        span_vals.append(float(value))
+
+    lo, hi = min(span_vals), max(span_vals)
+    pad = (hi - lo) * 0.05 or abs(close) * 0.01 or 1.0
+    y0, y1 = lo - pad, hi + pad
+
+    # Labels sit at the left, just above their line. Levels close together
+    # would overlap, so stack them: each label is nudged up (in pixels) until
+    # it clears the one below. The price label lives on the right, alone.
+    ppu = _PLOT_PX / (y1 - y0)
+    prev_top = -math.inf
+    for y, text, colour in sorted(left_labels, key=lambda t: t[0]):
+        base = (y - y0) * ppu
+        bottom = max(base, prev_top)
+        prev_top = bottom + _LABEL_PX
+        fig.add_annotation(xref="paper", x=0.005, xanchor="left", y=y, yanchor="bottom",
+                           yshift=bottom - base, showarrow=False, bgcolor=_LABEL_BG, text=text,
                            font=dict(family=_CHART_FONT, size=11, color=colour))
 
     # Current price: dot on the last candle, dotted line out to the right edge.
@@ -229,12 +238,12 @@ def level_chart(df: pd.DataFrame, row: pd.Series, levels: dict[str, float | None
                        font=dict(family=_CHART_FONT, size=11, color=side_colour))
 
     fig.update_layout(
-        height=480, margin=dict(l=10, r=10, t=10, b=30), showlegend=False,
+        height=_HEIGHT, margin=dict(l=10, r=10, t=_MARGIN_T, b=_MARGIN_B), showlegend=False,
         plot_bgcolor="#ffffff", paper_bgcolor="#ffffff", xaxis_rangeslider_visible=False,
     )
     # String labels on a category axis hide overnight/weekend gaps.
     fig.update_xaxes(type="category", range=[-0.5, n - 0.5 + _RIGHT_PAD], nticks=8,
                      gridcolor=_GRID, showline=False)
-    fig.update_yaxes(range=[lo - pad, hi + pad], side="right", gridcolor=_GRID,
+    fig.update_yaxes(range=[y0, y1], side="right", gridcolor=_GRID,
                      zeroline=False, tickfont=dict(family=_CHART_FONT, size=11))
     return fig
