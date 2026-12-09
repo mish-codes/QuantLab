@@ -1,11 +1,15 @@
 """Frontend tests for the Churros page (Render DB admin controls)."""
+from pathlib import Path
+
 import pytest
 from streamlit.testing.v1 import AppTest
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestChurros:
     def _run(self):
-        at = AppTest.from_file("pages/99_Churros.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/99_Churros.py"), default_timeout=15)
         at.run()
         return at
 

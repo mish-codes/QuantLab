@@ -1,11 +1,14 @@
 """Frontend tests for Customer Segmentation via Clustering page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestClustering:
     def _run(self):
-        at = AppTest.from_file("pages/35_Clustering.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/35_Clustering.py"), default_timeout=15)
         at.run()
         return at
 
@@ -39,7 +42,7 @@ class TestClustering:
 
     def test_custom_data_mode(self):
         """Switch to 'Enter my own data' and verify data_editor appears."""
-        at = AppTest.from_file("pages/35_Clustering.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/35_Clustering.py"), default_timeout=15)
         at.run()
         for r in at.radio:
             if "Use sample data" in r.options:

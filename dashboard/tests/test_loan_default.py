@@ -1,11 +1,14 @@
 """Frontend tests for Loan Default Prediction page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestLoanDefault:
     def _run(self):
-        at = AppTest.from_file("pages/34_Loan_Default.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/34_Loan_Default.py"), default_timeout=15)
         at.run()
         return at
 
@@ -41,7 +44,7 @@ class TestLoanDefault:
 
     def test_random_forest_mode(self):
         """Switch to Random Forest and verify no crash."""
-        at = AppTest.from_file("pages/34_Loan_Default.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/34_Loan_Default.py"), default_timeout=15)
         at.run()
         for r in at.radio:
             if "Logistic Regression" in r.options:

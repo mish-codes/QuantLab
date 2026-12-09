@@ -1,10 +1,13 @@
 """Frontend tests for the Global Contagion page."""
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestGlobalContagionPage:
     def _run(self):
-        at = AppTest.from_file("pages/70_Global_Contagion.py", default_timeout=20)
+        at = AppTest.from_file(str(DASHBOARD / "pages/70_Global_Contagion.py"), default_timeout=20)
         at.run()
         return at
 

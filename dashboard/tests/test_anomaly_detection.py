@@ -1,11 +1,14 @@
 """Frontend tests for Return Anomaly Detection page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestAnomalyDetection:
     def _run(self):
-        at = AppTest.from_file("pages/33_Anomaly_Detection.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/33_Anomaly_Detection.py"), default_timeout=15)
         at.run()
         return at
 
@@ -39,7 +42,7 @@ class TestAnomalyDetection:
 
     def test_isolation_forest_mode(self):
         """Switch to Isolation Forest and verify no crash."""
-        at = AppTest.from_file("pages/33_Anomaly_Detection.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/33_Anomaly_Detection.py"), default_timeout=15)
         at.run()
         for r in at.radio:
             if "Z-Score" in r.options:

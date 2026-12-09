@@ -1,11 +1,14 @@
 """Frontend tests for Headline Sentiment Analysis page."""
 import pytest
 from streamlit.testing.v1 import AppTest
+from pathlib import Path
+
+DASHBOARD = Path(__file__).resolve().parents[1]  # dashboard/ - AppTest paths must be absolute
 
 
 class TestSentimentAnalysis:
     def _run(self):
-        at = AppTest.from_file("pages/32_Sentiment_Analysis.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/32_Sentiment_Analysis.py"), default_timeout=15)
         at.run()
         return at
 
@@ -50,7 +53,7 @@ class TestSentimentAnalysis:
 
     def test_textblob_mode(self):
         """Switch to TextBlob analyzer and verify no crash."""
-        at = AppTest.from_file("pages/32_Sentiment_Analysis.py", default_timeout=15)
+        at = AppTest.from_file(str(DASHBOARD / "pages/32_Sentiment_Analysis.py"), default_timeout=15)
         at.run()
         self._skip_if_known_error(at)
         # Find the analyzer radio and switch to TextBlob
